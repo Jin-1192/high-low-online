@@ -1,0 +1,3204 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HIGH &amp; LOW（ハイ＆ロー）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'M PLUS Rounded 1c', sans-serif;
+      background-color: #2c1a10;
+      color: #fef3c7;
+      margin: 0;
+      overflow-x: hidden;
+    }
+
+    /* 重厚な木目調フレーム（外枠） */
+    .wood-frame {
+      background: linear-gradient(145deg, #6b3e21 0%, #462612 50%, #2d1609 100%);
+      box-shadow:
+        0 18px 40px rgba(0, 0, 0, 0.75),
+        inset 0 2px 2px rgba(255, 224, 178, 0.28),
+        inset 0 -3px 6px rgba(0, 0, 0, 0.65);
+    }
+
+    /* 深緑のフェルトテーブル（内側マット） */
+    .felt-table {
+      background-color: #155336;
+      background-image:
+        radial-gradient(circle at 50% 45%, rgba(52, 168, 114, 0.36) 0%, rgba(12, 56, 36, 0.92) 78%, rgba(7, 36, 23, 0.98) 100%),
+        radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 0);
+      background-size: 100% 100%, 6px 6px;
+      box-shadow:
+        inset 0 4px 18px rgba(0, 0, 0, 0.72),
+        inset 0 0 0 2px rgba(251, 191, 36, 0.25);
+    }
+
+    /* 立体ボタン質感 */
+    .btn-toy {
+      transition: transform 0.1s ease, filter 0.15s ease, box-shadow 0.1s ease;
+    }
+    .btn-toy:hover:not(:disabled) {
+      filter: brightness(1.06);
+    }
+    .btn-toy:active:not(:disabled) {
+      transform: translateY(2px);
+    }
+    .btn-toy:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    /* torne / XMB風 グラデーション背景アニメーション */
+    @keyframes lobbyBgShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .lobby-backdrop {
+      background: linear-gradient(-45deg, #2b160a, #13462f, #4c2711, #19384a, #2f1a0d);
+      background-size: 320% 320%;
+      animation: lobbyBgShift 18s ease-in-out infinite;
+    }
+
+    /* torne風 シルクウェーブアニメーション */
+    @keyframes torneRibbonA {
+      0% { transform: translateX(-8%) translateY(0%) scaleY(1); }
+      50% { transform: translateX(6%) translateY(-4%) scaleY(1.12); }
+      100% { transform: translateX(-8%) translateY(0%) scaleY(1); }
+    }
+
+    @keyframes torneRibbonB {
+      0% { transform: translateX(7%) translateY(2%) scaleY(1.08); }
+      50% { transform: translateX(-7%) translateY(-3%) scaleY(0.92); }
+      100% { transform: translateX(7%) translateY(2%) scaleY(1.08); }
+    }
+
+    .torne-ribbon-a {
+      animation: torneRibbonA 16s ease-in-out infinite;
+    }
+
+    .torne-ribbon-b {
+      animation: torneRibbonB 21s ease-in-out infinite;
+    }
+
+    /* 背景の浮遊トランプアニメーション */
+    @keyframes floatCardDrift {
+      0% { transform: translateY(16px) rotate(var(--r-start, -12deg)); opacity: 0.2; }
+      50% { transform: translateY(-20px) rotate(var(--r-end, 10deg)); opacity: 0.38; }
+      100% { transform: translateY(16px) rotate(var(--r-start, -12deg)); opacity: 0.2; }
+    }
+
+    .floating-home-card {
+      animation: floatCardDrift 10s ease-in-out infinite;
+    }
+
+    /* 背景の浮遊トランプマーク（♠ ♥ ♦ ♣）アニメーション */
+    @keyframes floatSuitDrift {
+      0% { transform: translateY(22px) rotate(-10deg) scale(0.95); opacity: 0.16; }
+      50% { transform: translateY(-26px) rotate(12deg) scale(1.06); opacity: 0.34; }
+      100% { transform: translateY(22px) rotate(-10deg) scale(0.95); opacity: 0.16; }
+    }
+
+    .floating-suit-item {
+      animation: floatSuitDrift 8.5s ease-in-out infinite;
+    }
+
+    /* =========================================
+       トランプカード＆3Dフリップアニメーション
+    ========================================= */
+    .card-perspective {
+      perspective: 1000px;
+    }
+
+    .card-flipper {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .card-flipper.flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 14px;
+      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.52), 0 2px 5px rgba(0, 0, 0, 0.35);
+    }
+
+    .card-front {
+      background: linear-gradient(165deg, #ffffff 0%, #fffbeb 82%, #fef3c7 100%);
+      border: 2px solid #e7e5e4;
+      transform: rotateY(180deg);
+    }
+
+    .card-front-static {
+      background: linear-gradient(165deg, #ffffff 0%, #fffbeb 82%, #fef3c7 100%);
+      border: 2px solid #e7e5e4;
+      border-radius: 14px;
+      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.52), 0 2px 5px rgba(0, 0, 0, 0.35);
+    }
+
+    .card-back {
+      background: radial-gradient(circle at 50% 50%, #b91c1c 0%, #7f1d1d 100%);
+      border: 3px solid #fffbeb;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .card-back-inner {
+      width: calc(100% - 10px);
+      height: calc(100% - 10px);
+      border-radius: 9px;
+      border: 1.5px solid rgba(253, 224, 71, 0.65);
+      background-image:
+        repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.11) 0, rgba(255, 255, 255, 0.11) 3px, transparent 3px, transparent 8px),
+        repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.11) 0, rgba(255, 255, 255, 0.11) 3px, transparent 3px, transparent 8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    @keyframes nextPulse {
+      0%, 100% { transform: scale(1) rotate(0deg); }
+      50% { transform: scale(1.03) rotate(1deg); }
+    }
+
+    .next-card-waiting {
+      animation: nextPulse 1.8s ease-in-out infinite;
+    }
+
+    @keyframes dealPop {
+      0% {
+        transform: scale(0.75) translateX(-28px) rotate(-6deg);
+        opacity: 0.25;
+      }
+      100% {
+        transform: scale(1) translateX(0) rotate(0deg);
+        opacity: 1;
+      }
+    }
+
+    .card-deal-anim {
+      animation: dealPop 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* ロード画面スピナー＆回転トランプ */
+    @keyframes spinSlow {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    @keyframes cardFlipLoop {
+      0%, 100% { transform: perspective(500px) rotateY(0deg) scale(1); }
+      50% { transform: perspective(500px) rotateY(180deg) scale(1.08); }
+    }
+
+    .loader-spinner {
+      animation: spinSlow 1.1s linear infinite;
+    }
+
+    .loader-card-spin {
+      animation: cardFlipLoop 1.5s ease-in-out infinite;
+    }
+
+    /* カットインバナー */
+    @keyframes cutinPop {
+      0% { transform: scale(0.45) rotate(-3deg); opacity: 0; }
+      18% { transform: scale(1.06) rotate(1deg); opacity: 1; }
+      82% { transform: scale(1) rotate(0deg); opacity: 1; }
+      100% { transform: scale(1.08) translateY(-10px); opacity: 0; }
+    }
+
+    .cutin-banner-anim {
+      animation: cutinPop 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* ハズレ時シェイク */
+    @keyframes missShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    .shake-effect {
+      animation: missShake 0.42s ease-in-out;
+    }
+
+    /* 手番プレイヤーの金色発光ハイライト */
+    .active-turn-gold {
+      border-color: #fcd34d !important;
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.34), rgba(217, 119, 6, 0.24)) !important;
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.55), inset 0 0 10px rgba(253, 224, 71, 0.25);
+    }
+
+    /* CPU思考バブルの点滅ドット */
+    @keyframes dotPulse {
+      0%, 80%, 100% { opacity: 0.25; transform: scale(0.85); }
+      40% { opacity: 1; transform: scale(1.15); }
+    }
+    .cpu-dot:nth-child(1) { animation: dotPulse 1.2s infinite 0s; }
+    .cpu-dot:nth-child(2) { animation: dotPulse 1.2s infinite 0.2s; }
+    .cpu-dot:nth-child(3) { animation: dotPulse 1.2s infinite 0.4s; }
+
+    /* 紙吹雪アニメーション */
+    @keyframes confettiFall {
+      0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(105vh) rotate(720deg); opacity: 0.85; }
+    }
+    .confetti-piece {
+      position: fixed;
+      top: -16px;
+      z-index: 60;
+      pointer-events: none;
+      animation: confettiFall linear forwards;
+    }
+
+    /* 細いスクロールバー */
+    .thin-scroll::-webkit-scrollbar {
+      height: 5px;
+      width: 5px;
+    }
+    .thin-scroll::-webkit-scrollbar-track {
+      background: rgba(0, 0, 0, 0.25);
+      border-radius: 999px;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: rgba(253, 224, 71, 0.35);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="lobby-backdrop min-h-[100dvh] w-full flex flex-col items-center justify-center p-2.5 sm:p-4 relative">
+
+  <!-- =========================================
+       固定の背景エフェクトレイヤー（『トランプゲーム背景』完全同一仕様）
+  ========================================= -->
+  <div class="pointer-events-none fixed inset-0 overflow-hidden z-0">
+    <!-- シルクウェーブ1 -->
+    <svg class="torne-ribbon-a absolute -left-[15%] top-[18%] w-[130%] h-[42vh] opacity-35" viewBox="0 0 1440 320" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="torneGrad1" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.02" />
+          <stop offset="35%" stop-color="#fde68a" stop-opacity="0.24" />
+          <stop offset="70%" stop-color="#34d399" stop-opacity="0.18" />
+          <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.02" />
+        </linearGradient>
+      </defs>
+      <path fill="url(#torneGrad1)" d="M0,160 C320,60 540,260 880,150 C1140,65 1300,190 1440,130 L1440,210 C1260,265 1080,145 840,215 C520,305 280,120 0,210 Z"></path>
+    </svg>
+    <!-- シルクウェーブ2 -->
+    <svg class="torne-ribbon-b absolute -left-[15%] top-[46%] w-[130%] h-[38vh] opacity-30" viewBox="0 0 1440 320" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="torneGrad2" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.02" />
+          <stop offset="50%" stop-color="#bae6fd" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="#fbbf24" stop-opacity="0.02" />
+        </linearGradient>
+      </defs>
+      <path fill="url(#torneGrad2)" d="M0,190 C360,270 640,80 980,180 C1200,240 1340,120 1440,165 L1440,220 C1300,185 1160,285 940,225 C610,135 340,310 0,230 Z"></path>
+    </svg>
+    <!-- 背景の浮遊トランプカード（4枚） -->
+    <div class="floating-home-card absolute left-[5%] top-[10%] w-10 h-14 rounded-lg bg-amber-50/90 border border-amber-300 shadow-lg flex flex-col items-center justify-center text-stone-900 font-black text-xs" style="--r-start:-16deg; --r-end:8deg;">
+      <span>♠A</span><span class="text-base">♠</span>
+    </div>
+    <div class="floating-home-card absolute right-[6%] top-[14%] w-10 h-14 rounded-lg bg-amber-50/90 border border-amber-300 shadow-lg flex flex-col items-center justify-center text-rose-600 font-black text-xs" style="--r-start:14deg; --r-end:-10deg; animation-delay:-2.5s;">
+      <span>♥K</span><span class="text-base">♥</span>
+    </div>
+    <div class="floating-home-card absolute left-[8%] bottom-[12%] w-10 h-14 rounded-lg bg-amber-50/90 border border-amber-300 shadow-lg flex flex-col items-center justify-center text-rose-600 font-black text-xs" style="--r-start:-10deg; --r-end:12deg; animation-delay:-4.2s;">
+      <span>♦Q</span><span class="text-base">♦</span>
+    </div>
+    <div class="floating-home-card absolute right-[8%] bottom-[14%] w-10 h-14 rounded-lg bg-amber-50/90 border border-amber-300 shadow-lg flex flex-col items-center justify-center text-stone-900 font-black text-xs" style="--r-start:12deg; --r-end:-12deg; animation-delay:-6s;">
+      <span>♣J</span><span class="text-base">♣</span>
+    </div>
+    <!-- 背景の浮遊トランプマーク（♠ ♥ ♦ ♣） -->
+    <div class="floating-suit-item absolute left-[16%] top-[24%] text-3xl sm:text-4xl font-black text-amber-200/70 drop-shadow" style="animation-delay:-1.2s;">♠</div>
+    <div class="floating-suit-item absolute right-[15%] top-[26%] text-3xl sm:text-4xl font-black text-rose-400/75 drop-shadow" style="animation-delay:-3.1s;">♥</div>
+    <div class="floating-suit-item absolute left-[18%] bottom-[26%] text-3xl sm:text-4xl font-black text-rose-300/75 drop-shadow" style="animation-delay:-5.0s;">♦</div>
+    <div class="floating-suit-item absolute right-[17%] bottom-[24%] text-3xl sm:text-4xl font-black text-emerald-200/70 drop-shadow" style="animation-delay:-6.8s;">♣</div>
+    <div class="floating-suit-item absolute left-[48%] top-[7%] text-2xl sm:text-3xl font-black text-amber-100/55 drop-shadow" style="animation-delay:-2.0s;">♠</div>
+    <div class="floating-suit-item absolute left-[46%] bottom-[7%] text-2xl sm:text-3xl font-black text-rose-300/60 drop-shadow" style="animation-delay:-4.4s;">♥</div>
+  </div>
+
+  <!-- =========================================
+       1. ホーム画面（#home-screen）
+  ========================================= -->
+  <section id="home-screen" class="relative z-10 wood-frame rounded-3xl p-2 sm:p-3 max-w-lg w-full border-4 border-amber-900/80 shadow-2xl my-auto">
+    <div class="felt-table rounded-2xl p-4 sm:p-6 flex flex-col items-center text-center">
+
+      <!-- 統一バッジ -->
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-950/75 border border-amber-400/50 text-amber-200 text-xs font-extrabold tracking-wider mb-1.5 shadow">
+        <span>♠ ♥ ♦ ♣ CARD GAME ♠ ♥ ♦ ♣</span>
+      </div>
+
+      <!-- タイトル＆サブタイトル -->
+      <h1 class="text-2xl sm:text-3xl font-black text-white drop-shadow tracking-tight">
+        HIGH &amp; LOW
+      </h1>
+      <p class="text-xs sm:text-sm font-bold text-amber-200/90 mt-0.5">
+        次のカードは大きい？小さい？
+      </p>
+
+      <!-- 設定カード枠 -->
+      <div class="w-full bg-black/30 border border-amber-300/30 rounded-2xl p-3.5 sm:p-4 my-3 flex flex-col gap-3 text-left shadow-inner">
+        <!-- 対戦モード切替（4モード） -->
+        <div>
+          <div class="text-xs font-extrabold text-amber-200 mb-1.5 flex items-center justify-between">
+            <span>🎮 対戦モード</span>
+            <span id="mode-sub-hint" class="text-[11px] text-amber-300 font-bold">CPUと知略バトル</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            <button type="button" id="btn-mode-solo" onclick="setMode('solo')"
+              class="btn-toy py-2 px-1.5 rounded-xl font-black text-[11px] sm:text-xs border-2 bg-stone-900/70 text-stone-200 border-stone-600/70 hover:bg-stone-800/80">
+              👤 1人でプレイ
+            </button>
+            <button type="button" id="btn-mode-cpu" onclick="setMode('cpu')"
+              class="btn-toy py-2 px-1.5 rounded-xl font-black text-[11px] sm:text-xs border-2 bg-gradient-to-b from-amber-300 to-amber-500 text-stone-950 border-amber-100 shadow-[0_3px_0_#92400e]">
+              🤖 CPUと対戦
+            </button>
+            <button type="button" id="btn-mode-versus" onclick="setMode('versus')"
+              class="btn-toy py-2 px-1.5 rounded-xl font-black text-[11px] sm:text-xs border-2 bg-stone-900/70 text-stone-200 border-stone-600/70 hover:bg-stone-800/80">
+              👥 2人で交代
+            </button>
+            <button type="button" id="btn-mode-online" onclick="setMode('online')"
+              class="btn-toy py-2 px-1.5 rounded-xl font-black text-[11px] sm:text-xs border-2 bg-stone-900/70 text-stone-200 border-stone-600/70 hover:bg-stone-800/80">
+              🌐 通信対戦
+            </button>
+          </div>
+        </div>
+
+        <!-- 1人でプレイ用サブパネル（自己ベスト記録） -->
+        <div id="subpanel-solo" class="hidden bg-emerald-950/55 border border-emerald-400/35 rounded-xl p-2.5">
+          <div class="text-[11px] font-extrabold text-emerald-200 mb-1.5">👑 1人チャレンジ自己ベスト</div>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="bg-black/35 rounded-lg px-2.5 py-1.5 flex items-center justify-between">
+              <span class="text-[11px] font-bold text-stone-300">最高連勝</span>
+              <span class="text-xs sm:text-sm font-black text-emerald-300"><span id="home-best-streak">0</span>連勝</span>
+            </div>
+            <div class="bg-black/35 rounded-lg px-2.5 py-1.5 flex items-center justify-between">
+              <span class="text-[11px] font-bold text-stone-300">最高スコア</span>
+              <span class="text-xs sm:text-sm font-black text-amber-300"><span id="home-best-score">0</span>pt</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- CPUと対戦用サブパネル（強さ選択） -->
+        <div id="subpanel-cpu" class="bg-amber-950/50 border border-amber-400/35 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-extrabold text-amber-200">🤖 CPUの強さ</span>
+            <span id="cpu-ai-desc" class="text-[10px] sm:text-[11px] font-bold text-emerald-300">標準的な判断＆3〜4連勝で堅実に確定</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" id="btn-cpu-easy" onclick="setCpuLevel('easy')"
+              class="btn-toy py-1.5 px-2 rounded-lg text-xs font-black bg-stone-800 text-stone-300 border border-stone-600">
+              よわい
+            </button>
+            <button type="button" id="btn-cpu-normal" onclick="setCpuLevel('normal')"
+              class="btn-toy py-1.5 px-2 rounded-lg text-xs font-black bg-emerald-400 text-stone-950 border border-emerald-200 shadow-[0_2px_0_#065f46]">
+              ふつう
+            </button>
+            <button type="button" id="btn-cpu-hard" onclick="setCpuLevel('hard')"
+              class="btn-toy py-1.5 px-2 rounded-lg text-xs font-black bg-stone-800 text-stone-300 border border-stone-600">
+              つよい
+            </button>
+          </div>
+        </div>
+
+        <!-- 2人で交代対戦用サブパネル（名前入力） -->
+        <div id="subpanel-versus" class="hidden bg-sky-950/55 border border-sky-400/35 rounded-xl p-2.5">
+          <div class="text-[11px] font-extrabold text-sky-200 mb-1.5">👥 プレイヤー名設定</div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="input-p1-name" class="block text-[10px] font-bold text-amber-200 mb-0.5">1Pの名前</label>
+              <input id="input-p1-name" type="text" maxlength="10" value="1P" placeholder="1P"
+                class="w-full px-2.5 py-1.5 rounded-lg bg-stone-900/90 border border-amber-400/40 text-white text-xs font-bold focus:outline-none focus:border-amber-300" />
+            </div>
+            <div>
+              <label for="input-p2-name" class="block text-[10px] font-bold text-sky-200 mb-0.5">2Pの名前</label>
+              <input id="input-p2-name" type="text" maxlength="10" value="2P" placeholder="2P"
+                class="w-full px-2.5 py-1.5 rounded-lg bg-stone-900/90 border border-sky-400/40 text-white text-xs font-bold focus:outline-none focus:border-sky-300" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 通信対戦用サブパネル（PeerJS） -->
+        <div id="subpanel-online" class="hidden bg-purple-950/55 border border-purple-400/40 rounded-xl p-2.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-extrabold text-purple-200">🌐 オンライン通信対戦</span>
+            <span id="online-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-stone-800 text-stone-300 border border-stone-600">未接続</span>
+          </div>
+
+          <!-- 自分のニックネーム設定 -->
+          <div>
+            <label for="input-online-name" class="block text-[10px] font-bold text-amber-200 mb-0.5">あなたのニックネーム</label>
+            <input id="input-online-name" type="text" maxlength="10" value="プレイヤー" placeholder="プレイヤー" onchange="syncOnlineMyName()"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-stone-900/90 border border-purple-400/40 text-white text-xs font-bold focus:outline-none focus:border-amber-300" />
+          </div>
+
+          <!-- 未接続時のホスト作成 / ゲスト参加フォーム -->
+          <div id="online-connect-forms" class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+            <div class="bg-black/35 border border-amber-400/30 rounded-xl p-2 flex flex-col justify-between gap-1.5">
+              <div class="text-[10px] font-extrabold text-amber-200">🏠 部屋を作る（ホスト）</div>
+              <button type="button" id="btn-online-host" onclick="createOnlineRoom()"
+                class="btn-toy w-full py-2 px-2 rounded-lg bg-gradient-to-b from-amber-400 to-amber-600 text-stone-950 font-black text-xs border border-amber-200 shadow-[0_2px_0_#92400e]">
+                ✨ 接続IDを発行
+              </button>
+            </div>
+
+            <div class="bg-black/35 border border-sky-400/30 rounded-xl p-2 flex flex-col justify-between gap-1.5">
+              <div class="text-[10px] font-extrabold text-sky-200">🔑 部屋に入る（ゲスト）</div>
+              <div class="flex gap-1">
+                <input id="input-join-id" type="text" maxlength="12" placeholder="接続ID入力"
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();joinOnlineRoom();}"
+                  class="min-w-0 flex-1 px-2 py-1.5 rounded-lg bg-stone-900/95 border border-sky-400/40 text-white text-xs font-black uppercase tracking-wider focus:outline-none focus:border-sky-300" />
+                <button type="button" id="btn-online-join" onclick="joinOnlineRoom()"
+                  class="btn-toy shrink-0 px-2.5 py-1.5 rounded-lg bg-gradient-to-b from-sky-400 to-blue-600 text-white font-black text-xs border border-sky-200 shadow-[0_2px_0_#1e3a8a]">
+                  入室
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 接続後の待機ルーム表示 -->
+          <div id="online-room-lobby" class="hidden bg-black/40 border border-emerald-400/35 rounded-xl p-2.5 space-y-2">
+            <div class="flex items-center justify-between gap-1.5 bg-stone-950/80 border border-amber-400/35 rounded-lg px-2.5 py-1.5">
+              <div class="min-w-0">
+                <div class="text-[10px] font-bold text-amber-200/80">接続ID（相手に共有）</div>
+                <div id="online-room-id-text" class="text-sm font-black text-amber-300 tracking-widest select-all">----</div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" id="btn-copy-room-id" onclick="copyOnlineRoomId()"
+                  class="btn-toy px-2.5 py-1.5 rounded-lg bg-amber-400 text-stone-950 font-black text-[11px] border border-amber-200">
+                  📋 コピー
+                </button>
+                <button type="button" onclick="leaveOnlineRoom()"
+                  class="btn-toy px-2 py-1.5 rounded-lg bg-stone-800 text-stone-200 font-bold text-[11px] border border-stone-600">
+                  退室
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+              <div class="bg-black/35 border border-amber-400/25 rounded-lg px-2 py-1.5">
+                <div class="text-[9px] font-bold text-amber-300">1P（ホスト）</div>
+                <div id="lobby-p1-name" class="font-black text-white truncate">待機中...</div>
+              </div>
+              <div class="bg-black/35 border border-sky-400/25 rounded-lg px-2 py-1.5">
+                <div class="text-[9px] font-bold text-sky-300">2P（ゲスト）</div>
+                <div id="lobby-p2-name" class="font-black text-stone-400 truncate">入室待ち...</div>
+              </div>
+            </div>
+
+            <div id="online-lobby-hint" class="text-[11px] font-bold text-emerald-300 text-center">
+              接続IDを相手に伝えて入室を待っています...
+            </div>
+          </div>
+
+          <div id="online-error-msg" class="hidden text-[11px] font-bold text-rose-300 bg-rose-950/60 border border-rose-400/40 rounded-lg px-2.5 py-1.5"></div>
+        </div>
+
+        <!-- ゲーム形式切替 -->
+        <div>
+          <div class="text-xs font-extrabold text-amber-200 mb-1.5 flex items-center justify-between">
+            <span>🏁 ゲーム形式</span>
+            <span id="format-hint-label" class="text-[11px] text-emerald-300 font-bold">連勝倍率＆確定タイミング勝負</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="btn-format-streak" onclick="setFormat('streak')"
+              class="btn-toy py-2 px-2 rounded-xl font-black text-xs border-2 bg-gradient-to-b from-emerald-400 to-emerald-600 text-stone-950 border-emerald-200 shadow-[0_3px_0_#065f46]">
+              🔥 連勝チャレンジ
+            </button>
+            <button type="button" id="btn-format-turns" onclick="setFormat('turns')"
+              class="btn-toy py-2 px-2 rounded-xl font-black text-xs border-2 bg-stone-900/70 text-stone-200 border-stone-600/70 hover:bg-stone-800/80">
+              🎯 ターン勝負
+            </button>
+          </div>
+          <!-- ターン数選択（ターン勝負時のみ表示） -->
+          <div id="turn-count-selector" class="hidden mt-2 flex items-center justify-between bg-black/30 border border-amber-300/20 rounded-xl px-3 py-1.5">
+            <span class="text-[11px] font-extrabold text-amber-200">ターン数設定</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="turn-opt-5" onclick="setTurnCount(5)"
+                class="px-2.5 py-1 rounded-lg text-xs font-black bg-stone-800 text-stone-300 border border-stone-600">5ターン</button>
+              <button type="button" id="turn-opt-7" onclick="setTurnCount(7)"
+                class="px-2.5 py-1 rounded-lg text-xs font-black bg-stone-800 text-stone-300 border border-stone-600">7ターン</button>
+              <button type="button" id="turn-opt-10" onclick="setTurnCount(10)"
+                class="px-2.5 py-1 rounded-lg text-xs font-black bg-amber-400 text-stone-950 border border-amber-200">10ターン</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- カスタムルール -->
+        <div>
+          <div class="text-xs font-extrabold text-amber-200 mb-1.5">⚙️ カスタムルール</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2">
+            <button type="button" id="toggle-aceStrong" onclick="toggleRule('aceStrong')"
+              class="btn-toy flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-950/70 border border-emerald-400/50 text-left">
+              <div>
+                <div class="text-xs font-black text-white">🅰️ Aの強さ</div>
+                <div id="desc-aceStrong" class="text-[11px] font-bold text-emerald-300">最強（Kより強い）</div>
+              </div>
+              <span id="badge-aceStrong" class="px-2 py-0.5 rounded-md text-[10px] font-black bg-emerald-400 text-stone-950">最強</span>
+            </button>
+
+            <button type="button" id="toggle-drawSafe" onclick="toggleRule('drawSafe')"
+              class="btn-toy flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-950/70 border border-emerald-400/50 text-left">
+              <div>
+                <div class="text-xs font-black text-white">🤝 引き分け判定</div>
+                <div id="desc-drawSafe" class="text-[11px] font-bold text-emerald-300">セーフ（継続 +50pt）</div>
+              </div>
+              <span id="badge-drawSafe" class="px-2 py-0.5 rounded-md text-[10px] font-black bg-emerald-400 text-stone-950">セーフ</span>
+            </button>
+
+            <button type="button" id="toggle-useJoker" onclick="toggleRule('useJoker')"
+              class="btn-toy flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-950/70 border border-emerald-400/50 text-left">
+              <div>
+                <div class="text-xs font-black text-white">🃏 ジョーカー</div>
+                <div id="desc-useJoker" class="text-[11px] font-bold text-emerald-300">あり（2枚・無条件大当たり）</div>
+              </div>
+              <span id="badge-useJoker" class="px-2 py-0.5 rounded-md text-[10px] font-black bg-emerald-400 text-stone-950">あり</span>
+            </button>
+
+            <button type="button" id="toggle-showHint" onclick="toggleRule('showHint')"
+              class="btn-toy flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-950/70 border border-emerald-400/50 text-left">
+              <div>
+                <div class="text-xs font-black text-white">📊 確率ヒント</div>
+                <div id="desc-showHint" class="text-[11px] font-bold text-emerald-300">ON（残枚数から確率表示）</div>
+              </div>
+              <span id="badge-showHint" class="px-2 py-0.5 rounded-md text-[10px] font-black bg-emerald-400 text-stone-950">ON</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- スタート＆サブボタン -->
+      <div class="w-full flex flex-col gap-2">
+        <button type="button" id="btn-start-game" onclick="beginGameWithLoading()"
+          class="btn-toy w-full py-3.5 px-6 rounded-2xl bg-gradient-to-b from-amber-400 to-amber-600 text-stone-950 font-black text-base sm:text-lg border-2 border-amber-200 shadow-[0_4px_0_#92400e] tracking-wide">
+          ▶ ゲームスタート！
+        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="openRulesModal()"
+            class="btn-toy py-2 rounded-xl bg-amber-950/80 border border-amber-400/40 text-amber-100 font-extrabold text-xs sm:text-sm shadow-[0_3px_0_#451a03]">
+            📖 遊び方・ルール
+          </button>
+          <button type="button" id="home-sound-btn" onclick="toggleSound()"
+            class="btn-toy py-2 rounded-xl bg-amber-950/80 border border-amber-400/40 text-amber-100 font-extrabold text-xs sm:text-sm shadow-[0_3px_0_#451a03]">
+            🔊 効果音 ON
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================
+       2. ロード画面オーバーレイ（#loading-overlay）
+  ========================================= -->
+  <div id="loading-overlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+    <div class="wood-frame rounded-3xl p-2 sm:p-3 max-w-sm w-full border-4 border-amber-900/80 shadow-2xl">
+      <div class="felt-table rounded-2xl p-6 flex flex-col items-center text-center">
+        <div class="relative w-16 h-22 mb-3 flex items-center justify-center">
+          <div class="loader-card-spin w-14 h-20 rounded-xl bg-amber-50 border-2 border-amber-300 shadow-lg flex flex-col items-center justify-center text-rose-600 font-black">
+            <span class="text-xs">♠♥</span>
+            <span class="text-xl leading-none my-0.5">🃏</span>
+            <span class="text-xs">♦♣</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 text-amber-200 font-black text-base sm:text-lg">
+          <span class="loader-spinner inline-block w-4 h-4 border-2 border-amber-300 border-t-transparent rounded-full"></span>
+          <span>カードをシャッフル中...</span>
+        </div>
+
+        <p id="loading-rule-summary" class="text-[11px] sm:text-xs font-bold text-emerald-200/90 mt-1.5 mb-4">
+          🤖 CPUと対戦（ふつう） ｜ 連勝チャレンジ
+        </p>
+
+        <div class="w-full bg-black/45 border border-amber-300/30 rounded-full h-3.5 p-0.5 overflow-hidden">
+          <div id="loading-progress-bar" class="h-full rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-emerald-400 transition-all duration-100" style="width: 0%;"></div>
+        </div>
+        <div id="loading-percent-text" class="text-xs font-black text-amber-200 mt-1.5">0%</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================
+       3. ゲームプレイ画面（#game-screen）
+  ========================================= -->
+  <main id="game-screen" class="hidden relative z-10 w-full max-w-2xl my-auto">
+    <div id="game-wood-frame" class="wood-frame rounded-3xl p-2 sm:p-3 w-full border-4 border-amber-900/80 shadow-2xl relative">
+      <div class="felt-table rounded-2xl p-3 sm:p-5 flex flex-col gap-2.5 sm:gap-3 relative overflow-hidden">
+
+        <!-- 上部ヘッダーバー -->
+        <header class="flex items-center justify-between gap-2 pb-2 border-b border-amber-300/25">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="px-2.5 py-0.5 rounded-lg bg-amber-950/85 border border-amber-400/50 text-amber-300 font-black text-xs sm:text-sm shrink-0">
+              HIGH &amp; LOW
+            </span>
+            <span id="header-progress-info" class="text-[11px] sm:text-xs font-extrabold text-amber-100/90 truncate">
+              連勝チャレンジ ｜ 山札 53枚
+            </span>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="openRulesModal()"
+              class="btn-toy px-2.5 py-1.5 rounded-xl bg-amber-950/85 border border-amber-400/40 text-amber-100 font-extrabold text-xs">
+              📖 ルール
+            </button>
+            <button type="button" id="game-sound-btn" onclick="toggleSound()"
+              class="btn-toy px-2.5 py-1.5 rounded-xl bg-amber-950/85 border border-amber-400/40 text-amber-100 font-extrabold text-xs">
+              🔊 音
+            </button>
+            <button type="button" onclick="goHome()"
+              class="btn-toy px-2.5 py-1.5 rounded-xl bg-stone-900/90 border border-stone-500/50 text-stone-200 font-extrabold text-xs">
+              🏠 戻る
+            </button>
+          </div>
+        </header>
+
+        <!-- 1人挑戦用ステータスHUD -->
+        <div id="solo-status-panel" class="hidden grid grid-cols-4 gap-1.5 sm:gap-2">
+          <div class="bg-black/35 border border-amber-300/30 rounded-xl px-2 py-1.5 text-center">
+            <div class="text-[10px] font-bold text-amber-200/80">確定スコア</div>
+            <div class="text-sm sm:text-base font-black text-amber-300"><span id="hud-solo-banked">0</span><span class="text-[10px]">pt</span></div>
+          </div>
+          <div class="bg-black/35 border border-emerald-300/30 rounded-xl px-2 py-1.5 text-center">
+            <div class="text-[10px] font-bold text-emerald-200/80">溜め中</div>
+            <div class="text-sm sm:text-base font-black text-emerald-300">+<span id="hud-solo-unbanked">0</span><span class="text-[10px]">pt</span></div>
+          </div>
+          <div class="bg-black/35 border border-sky-300/30 rounded-xl px-2 py-1.5 text-center">
+            <div class="text-[10px] font-bold text-sky-200/80">連勝・倍率</div>
+            <div id="hud-solo-streak-mult" class="text-xs sm:text-sm font-black text-sky-200 mt-0.5">0連 (×1.0)</div>
+          </div>
+          <div class="bg-black/35 border border-yellow-300/30 rounded-xl px-2 py-1.5 text-center">
+            <div class="text-[10px] font-bold text-yellow-200/80">自己ベスト</div>
+            <div class="text-sm sm:text-base font-black text-yellow-200"><span id="hud-solo-best">0</span><span class="text-[10px]">pt</span></div>
+          </div>
+        </div>
+
+        <!-- CPU対戦・2人対戦用ステータスHUD -->
+        <div id="versus-status-panel" class="grid grid-cols-2 gap-2">
+          <div id="p1-panel" class="rounded-2xl p-2.5 sm:p-3 bg-black/35 border-2 border-amber-400/40 transition-all">
+            <div class="flex items-center justify-between gap-1">
+              <span id="p1-display-name" class="text-xs sm:text-sm font-black text-amber-200 truncate">👤 1P (あなた)</span>
+              <span id="p1-turn-badge" class="px-2 py-0.5 rounded-full bg-amber-300 text-stone-950 text-[10px] font-black shrink-0">▶ 今の番！</span>
+            </div>
+            <div class="text-lg sm:text-2xl font-black text-white leading-tight mt-0.5">
+              <span id="p1-banked">0</span><span class="text-xs font-bold text-amber-200 ml-0.5">pt</span>
+            </div>
+            <div class="flex items-center justify-between text-[10px] sm:text-[11px] font-bold text-emerald-300 mt-0.5">
+              <span id="p1-unbanked-label">溜め: +0pt (×1.0)</span>
+              <span id="p1-sub-info" class="text-stone-300">最大 0連勝</span>
+            </div>
+          </div>
+
+          <div id="p2-panel" class="rounded-2xl p-2.5 sm:p-3 bg-black/35 border-2 border-sky-400/40 transition-all">
+            <div class="flex items-center justify-between gap-1">
+              <span id="p2-display-name" class="text-xs sm:text-sm font-black text-sky-200 truncate">🤖 CPU (ふつう)</span>
+              <span id="p2-turn-badge" class="hidden px-2 py-0.5 rounded-full bg-amber-300 text-stone-950 text-[10px] font-black shrink-0">▶ 今の番！</span>
+            </div>
+            <div class="text-lg sm:text-2xl font-black text-white leading-tight mt-0.5">
+              <span id="p2-banked">0</span><span class="text-xs font-bold text-sky-200 ml-0.5">pt</span>
+            </div>
+            <div class="flex items-center justify-between text-[10px] sm:text-[11px] font-bold text-emerald-300 mt-0.5">
+              <span id="p2-unbanked-label">溜め: +0pt (×1.0)</span>
+              <span id="p2-sub-info" class="text-stone-300">最大 0連勝</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- CPU思考吹き出しバー -->
+        <div id="cpu-thought-container" class="hidden flex items-center justify-center">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-sky-950/90 border border-sky-400/60 text-sky-100 text-xs font-extrabold shadow-lg">
+            <span>🤖</span>
+            <span id="cpu-thought-text">CPUが盤面を分析しています</span>
+            <span id="cpu-thought-dots" class="inline-flex items-center gap-1 ml-0.5">
+              <span class="cpu-dot w-1.5 h-1.5 rounded-full bg-sky-300 inline-block"></span>
+              <span class="cpu-dot w-1.5 h-1.5 rounded-full bg-sky-300 inline-block"></span>
+              <span class="cpu-dot w-1.5 h-1.5 rounded-full bg-sky-300 inline-block"></span>
+            </span>
+          </div>
+        </div>
+
+        <!-- ガイドメッセージ＆強さ順表示 -->
+        <div class="bg-black/30 border border-amber-300/25 rounded-xl px-3 py-2 text-center">
+          <div id="guide-message" class="text-xs sm:text-sm font-black text-amber-100">
+            基準カードより次のカードは「HIGH」か「LOW」か予想しよう！
+          </div>
+          <div id="rank-order-text" class="text-[10px] sm:text-[11px] font-bold text-emerald-200/85 mt-0.5">
+            強さ順：弱 2 &lt; 3 &lt; 4 &lt; 5 &lt; 6 &lt; 7 &lt; 8 &lt; 9 &lt; 10 &lt; J &lt; Q &lt; K &lt; A 強
+          </div>
+        </div>
+
+        <!-- 中央カード比較エリア（山札 ＋ 基準カード vs 次のカード） -->
+        <div class="py-1 sm:py-2 flex items-center justify-center gap-2.5 sm:gap-5">
+          <!-- 山札表示 -->
+          <div class="flex flex-col items-center">
+            <span class="text-[10px] font-extrabold text-amber-200/80 mb-1">DECK</span>
+            <div class="w-14 h-22 sm:w-16 sm:h-24 rounded-xl card-back shadow-lg relative">
+              <div class="card-back-inner flex-col gap-0.5">
+                <span class="text-[10px] font-black text-amber-200">山札</span>
+                <span class="text-xs sm:text-sm font-black text-white"><span id="deck-remaining-count">53</span>枚</span>
+              </div>
+            </div>
+            <span class="mt-1.5 text-[10px] font-bold text-stone-300">残り枚数</span>
+          </div>
+
+          <!-- 基準カード（CURRENT） -->
+          <div class="flex flex-col items-center">
+            <span class="text-[10px] sm:text-xs font-black text-amber-300 mb-1">CURRENT（基準）</span>
+            <div id="current-card-container" class="w-24 h-36 sm:w-28 sm:h-40">
+              <!-- JSでカード描画 -->
+            </div>
+            <div id="current-card-rank-badge" class="mt-1.5 px-2.5 py-0.5 rounded-full bg-black/45 border border-amber-300/30 text-[11px] font-extrabold text-amber-200">
+              強さ 7
+            </div>
+          </div>
+
+          <!-- VSアイコン -->
+          <div class="flex flex-col items-center justify-center">
+            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-amber-950/90 border-2 border-amber-400/60 flex items-center justify-center text-amber-300 font-black text-xs sm:text-sm shadow">
+              VS
+            </div>
+          </div>
+
+          <!-- 次のカード（NEXT） -->
+          <div class="flex flex-col items-center">
+            <span class="text-[10px] sm:text-xs font-black text-sky-300 mb-1">NEXT（次のカード）</span>
+            <div class="card-perspective w-24 h-36 sm:w-28 sm:h-40">
+              <div id="next-card-flipper" class="card-flipper next-card-waiting">
+                <div class="card-face card-back">
+                  <div class="card-back-inner">
+                    <span class="text-2xl sm:text-3xl font-black text-amber-200/90">?</span>
+                  </div>
+                </div>
+                <div id="next-card-front" class="card-face card-front p-2 sm:p-2.5 flex flex-col justify-between">
+                  <!-- JSでめくったカード描画 -->
+                </div>
+              </div>
+            </div>
+            <div id="next-card-rank-badge" class="mt-1.5 px-2.5 py-0.5 rounded-full bg-black/45 border border-white/15 text-[11px] font-extrabold text-stone-300">
+              予想待ち
+            </div>
+          </div>
+        </div>
+
+        <!-- 確率ヒントゲージ -->
+        <div id="probability-bar-container" class="bg-black/35 border border-amber-300/25 rounded-xl px-3 py-2">
+          <div class="flex items-center justify-between text-[11px] font-black mb-1">
+            <span class="text-rose-300">▲ HIGH <span id="prob-high-pct">50</span>%</span>
+            <span class="text-amber-200">🤝 DRAW <span id="prob-draw-pct">6</span>%</span>
+            <span class="text-sky-300">▼ LOW <span id="prob-low-pct">44</span>%</span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-stone-900 overflow-hidden flex">
+            <div id="bar-high" class="h-full bg-gradient-to-r from-rose-500 to-orange-400 transition-all duration-300" style="width: 50%;"></div>
+            <div id="bar-draw" class="h-full bg-amber-300 transition-all duration-300" style="width: 6%;"></div>
+            <div id="bar-low" class="h-full bg-gradient-to-r from-sky-400 to-blue-600 transition-all duration-300" style="width: 44%;"></div>
+          </div>
+        </div>
+
+        <!-- 予想アクションボタン（HIGH / LOW ＋ 確定ボタン） -->
+        <div class="flex flex-col gap-2">
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" id="btn-guess-high" onclick="handleHumanGuess('HIGH')"
+              class="btn-toy py-3 sm:py-3.5 px-3 rounded-2xl bg-gradient-to-b from-rose-500 to-red-700 text-white font-black text-base sm:text-lg border-2 border-rose-200 shadow-[0_4px_0_#7f1d1d] flex items-center justify-center gap-1.5">
+              <span>▲ HIGH</span>
+              <span id="btn-high-pct" class="text-xs sm:text-sm font-extrabold text-rose-100">(50%)</span>
+            </button>
+
+            <button type="button" id="btn-guess-low" onclick="handleHumanGuess('LOW')"
+              class="btn-toy py-3 sm:py-3.5 px-3 rounded-2xl bg-gradient-to-b from-sky-400 to-blue-700 text-white font-black text-base sm:text-lg border-2 border-sky-200 shadow-[0_4px_0_#1e3a8a] flex items-center justify-center gap-1.5">
+              <span>▼ LOW</span>
+              <span id="btn-low-pct" class="text-xs sm:text-sm font-extrabold text-sky-100">(44%)</span>
+            </button>
+          </div>
+
+          <!-- 連勝チャレンジ専用：安全確定ボタン -->
+          <button type="button" id="btn-save-score" onclick="handleHumanBank()" disabled
+            class="btn-toy w-full py-2.5 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-stone-950 font-black text-xs sm:text-sm border-2 border-emerald-200 shadow-[0_3px_0_#065f46]">
+            💰 ここで確定（1連勝以上で選択可能）
+          </button>
+        </div>
+
+        <!-- めくられたカードの履歴ストリップ -->
+        <div class="bg-black/30 border border-amber-300/20 rounded-xl px-3 py-2">
+          <div class="flex items-center justify-between text-[11px] font-extrabold text-amber-200/85 mb-1">
+            <span>📜 出たカード履歴（左が最新）</span>
+            <span id="history-total-label">履歴: 1枚</span>
+          </div>
+          <div id="card-history-strip" class="flex items-center gap-1.5 overflow-x-auto thin-scroll pb-0.5">
+            <!-- JSで履歴カード描画 -->
+          </div>
+        </div>
+
+        <!-- 結果カットイン通知オーバーレイ -->
+        <div id="cutin-overlay" class="hidden pointer-events-none absolute inset-0 z-30 flex items-center justify-center p-4">
+          <div id="cutin-box" class="cutin-banner-anim px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400 border-4 border-white text-stone-950 font-black text-base sm:text-xl shadow-2xl text-center">
+            🎉 HIGH 正解！
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- =========================================
+       4. 遊び方・ルールモーダル（#rules-modal）
+  ========================================= -->
+  <div id="rules-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/65 backdrop-blur-xs">
+    <div class="wood-frame rounded-3xl p-2 sm:p-3 max-w-lg w-full border-4 border-amber-900/80 shadow-2xl">
+      <div class="felt-table rounded-2xl p-4 sm:p-6 flex flex-col max-h-[86dvh]">
+        <div class="flex items-center justify-between pb-2.5 border-b border-amber-300/30">
+          <h3 class="text-base sm:text-lg font-black text-amber-200">📖 HIGH &amp; LOW 遊び方・ルール</h3>
+          <button type="button" onclick="closeRulesModal()"
+            class="btn-toy w-8 h-8 rounded-full bg-amber-950 border border-amber-400/50 text-amber-100 font-black">
+            ✕
+          </button>
+        </div>
+
+        <div class="overflow-y-auto thin-scroll py-3 space-y-2.5 text-xs sm:text-sm text-stone-100 leading-relaxed">
+          <div class="bg-black/35 border border-amber-300/20 rounded-xl p-3">
+            <div class="font-black text-amber-300 mb-1">🎯 基本ルール</div>
+            <p>中央の<strong>基準カード（CURRENT）</strong>よりも、次にめくるカードが大きければ<strong>「HIGH」</strong>、小さければ<strong>「LOW」</strong>を選びます。</p>
+          </div>
+
+          <div class="bg-black/35 border border-amber-300/20 rounded-xl p-3">
+            <div class="font-black text-sky-300 mb-1">🤖 CPUと対戦の駆け引き</div>
+            <p><strong>連勝チャレンジ形式</strong>では、連勝してコンボ倍率を高めたあと<strong>「💰 ここで確定」</strong>を押すと溜めたポイントが確定し、相手へ手番が交代します。欲張って外すと溜めポイントが消えて即交代になるため、押し引きが勝負の鍵です！</p>
+          </div>
+
+          <div class="bg-black/35 border border-amber-300/20 rounded-xl p-3">
+            <div class="font-black text-emerald-300 mb-1">🏁 ゲーム形式の違い</div>
+            <ul class="list-disc list-inside space-y-1 text-stone-200">
+              <li><strong>連勝チャレンジ：</strong>連続正解で倍率（×1.0→×1.2→×1.5…）が上昇！1人挑戦では確定で記録保存、対戦では山札が尽きるまで確定スコアを競います。</li>
+              <li><strong>ターン勝負：</strong>決められたターン数だけ挑戦し、合計スコアを競います（外れても確定済みスコアは減りません）。</li>
+            </ul>
+          </div>
+
+          <div class="bg-black/35 border border-amber-300/20 rounded-xl p-3">
+            <div class="font-black text-amber-200 mb-1">⚙️ カスタムルール</div>
+            <ul class="list-disc list-inside space-y-1 text-stone-200">
+              <li><strong>Aの強さ：</strong>「最強」ならKより強く、「最弱」なら2より弱くなります。</li>
+              <li><strong>引き分け判定：</strong>「セーフ」なら同じ数字が出ても連勝継続＆+50pt、「アウト」なら失敗扱いになります。</li>
+              <li><strong>ジョーカー：</strong>「あり」にすると2枚のJOKERが入り、めくられるとHIGH/LOWどちらを選んでも無条件大当たり（+300pt）！</li>
+            </ul>
+          </div>
+        </div>
+
+        <button type="button" onclick="closeRulesModal()"
+          class="btn-toy w-full py-2.5 mt-2 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 text-stone-950 font-black text-sm border-2 border-amber-200 shadow-[0_3px_0_#92400e]">
+          とじる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================
+       5. 結果モーダル（#result-modal）
+  ========================================= -->
+  <div id="result-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-xs">
+    <div class="wood-frame rounded-3xl p-2 sm:p-3 max-w-md w-full border-4 border-amber-900/80 shadow-2xl">
+      <div class="felt-table rounded-2xl p-5 sm:p-6 flex flex-col items-center text-center">
+        <div id="result-record-badge" class="hidden mb-2 px-3.5 py-1 rounded-full bg-gradient-to-r from-amber-300 to-yellow-400 text-stone-950 text-xs font-black shadow animate-bounce">
+          👑 NEW RECORD！自己ベスト更新！
+        </div>
+
+        <div class="text-xs font-extrabold text-amber-200 tracking-widest">RESULT</div>
+        <h2 id="result-headline" class="text-2xl sm:text-3xl font-black text-white mt-0.5 mb-3">
+          ゲーム終了！
+        </h2>
+
+        <!-- 1人挑戦結果表示 -->
+        <div id="result-solo-box" class="w-full bg-black/35 border border-amber-300/30 rounded-2xl p-4 mb-4 space-y-2.5">
+          <div>
+            <div class="text-xs font-bold text-amber-200/80">最終スコア</div>
+            <div class="text-3xl sm:text-4xl font-black text-amber-300">
+              <span id="res-solo-score">0</span><span class="text-lg">pt</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 pt-2 border-t border-white/15">
+            <div class="bg-black/30 rounded-xl p-2">
+              <div class="text-[10px] font-bold text-stone-300">最大連勝</div>
+              <div class="text-sm sm:text-base font-black text-emerald-300"><span id="res-solo-streak">0</span>連勝</div>
+            </div>
+            <div class="bg-black/30 rounded-xl p-2">
+              <div class="text-[10px] font-bold text-stone-300">的中率</div>
+              <div class="text-sm sm:text-base font-black text-amber-200"><span id="res-solo-acc">0</span>%</div>
+            </div>
+            <div class="bg-black/30 rounded-xl p-2">
+              <div class="text-[10px] font-bold text-stone-300">めくり枚数</div>
+              <div class="text-sm sm:text-base font-black text-sky-300"><span id="res-solo-flips">0</span>枚</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CPU対戦 / 2人対戦結果表示 -->
+        <div id="result-versus-box" class="hidden w-full bg-black/35 border border-amber-300/30 rounded-2xl p-4 mb-4 space-y-3">
+          <div id="res-versus-winner" class="text-xl sm:text-2xl font-black text-amber-300">
+            🏆 あなたの勝利！
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div id="res-p1-card" class="rounded-xl p-3 bg-black/35 border-2 border-amber-400/50">
+              <div id="res-p1-name" class="text-xs font-black text-amber-200 truncate">👤 1P (あなた)</div>
+              <div class="text-xl font-black text-white mt-1"><span id="res-p1-score">0</span>pt</div>
+              <div class="text-[11px] font-bold text-stone-300">最大 <span id="res-p1-streak">0</span>連勝 / 的中 <span id="res-p1-acc">0</span>%</div>
+            </div>
+            <div id="res-p2-card" class="rounded-xl p-3 bg-black/35 border-2 border-sky-400/50">
+              <div id="res-p2-name" class="text-xs font-black text-sky-200 truncate">🤖 CPU (ふつう)</div>
+              <div class="text-xl font-black text-white mt-1"><span id="res-p2-score">0</span>pt</div>
+              <div class="text-[11px] font-bold text-stone-300">最大 <span id="res-p2-streak">0</span>連勝 / 的中 <span id="res-p2-acc">0</span>%</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="w-full grid grid-cols-2 gap-2.5">
+          <button type="button" id="result-rematch-btn" onclick="beginGameWithLoading()"
+            class="btn-toy py-3 rounded-2xl bg-gradient-to-b from-amber-400 to-amber-600 text-stone-950 font-black text-xs sm:text-sm border-2 border-amber-200 shadow-[0_4px_0_#92400e]">
+            🔄 もう1回遊ぶ
+          </button>
+          <button type="button" onclick="goHome()"
+            class="btn-toy py-3 rounded-2xl bg-amber-950/90 border border-amber-400/50 text-amber-100 font-black text-xs sm:text-sm shadow-[0_4px_0_#451a03]">
+            🏠 タイトルへ戻る
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================
+    // Web Audio API 効果音エンジン
+    // =========================================
+    const AudioEngine = (() => {
+      let ctx = null;
+      let soundOn = true;
+
+      function getCtx() {
+        if (!soundOn) return null;
+        if (!ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) ctx = new AC();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function tone(freq, type = 'triangle', dur = 0.14, vol = 0.15, delay = 0) {
+        const c = getCtx();
+        if (!c) return;
+        const t = c.currentTime + delay;
+        const osc = c.createOscillator();
+        const g = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(g);
+        g.connect(c.destination);
+        osc.start(t);
+        osc.stop(t + dur + 0.02);
+      }
+
+      return {
+        isOn: () => soundOn,
+        toggle: () => {
+          soundOn = !soundOn;
+          return soundOn;
+        },
+        click: () => tone(640, 'triangle', 0.07, 0.12, 0),
+        deal: () => {
+          tone(320, 'sine', 0.08, 0.13, 0);
+          tone(480, 'triangle', 0.09, 0.11, 0.04);
+        },
+        flip: () => {
+          const c = getCtx();
+          if (!c) return;
+          const t = c.currentTime;
+          const osc = c.createOscillator();
+          const g = c.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(260, t);
+          osc.frequency.exponentialRampToValueAtTime(720, t + 0.11);
+          g.gain.setValueAtTime(0.14, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+          osc.connect(g);
+          g.connect(c.destination);
+          osc.start(t);
+          osc.stop(t + 0.13);
+        },
+        win: (streak = 1) => {
+          const shift = Math.min(streak - 1, 10) * 26;
+          const base = 523.25 + shift;
+          tone(base, 'triangle', 0.14, 0.16, 0);
+          tone(base * 1.25, 'triangle', 0.14, 0.16, 0.07);
+          tone(base * 1.5, 'triangle', 0.25, 0.18, 0.14);
+        },
+        joker: () => {
+          [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+            tone(f, 'triangle', 0.2, 0.17, i * 0.06);
+          });
+        },
+        draw: () => {
+          tone(440, 'sine', 0.11, 0.13, 0);
+          tone(440, 'sine', 0.15, 0.13, 0.1);
+        },
+        lose: () => {
+          tone(210, 'sawtooth', 0.2, 0.14, 0);
+          tone(155, 'sawtooth', 0.32, 0.15, 0.15);
+        },
+        save: () => {
+          tone(880, 'sine', 0.14, 0.15, 0);
+          tone(1174.66, 'sine', 0.28, 0.17, 0.08);
+        }
+      };
+    })();
+
+    // =========================================
+    // ゲーム状態＆定数
+    // =========================================
+    const BEST_KEY = 'asobi51_high_low_cpu_v1';
+
+    const CPU_LEVEL_META = {
+      easy: {
+        label: 'よわい',
+        desc: '直感で勝負！どんどん攻めるチャレンジャー'
+      },
+      normal: {
+        label: 'ふつう',
+        desc: '標準的な判断＆3〜4連勝で堅実に確定'
+      },
+      hard: {
+        label: 'つよい',
+        desc: '残枚数カウンティング＆点差計算の頭脳派AI'
+      }
+    };
+
+    const game = {
+      mode: 'cpu',           // 'solo' | 'cpu' | 'versus' | 'online'
+      cpuLevel: 'normal',    // 'easy' | 'normal' | 'hard'
+      format: 'streak',      // 'streak' | 'turns'
+      turnCount: 10,         // 5 | 7 | 10
+      rules: {
+        aceStrong: true,
+        drawSafe: true,
+        useJoker: true,
+        showHint: true
+      },
+      best: {
+        score: 0,
+        streak: 0
+      },
+      deck: [],
+      currentCard: null,
+      history: [],
+      isBusy: false,
+      cpuTimer: null,
+      // 1人挑戦用状態
+      solo: {
+        banked: 0,
+        unbanked: 0,
+        streak: 0,
+        maxStreak: 0,
+        flips: 0,
+        hits: 0,
+        turnsLeft: 10
+      },
+      // CPU対戦 & 2人対戦 & 通信対戦用状態
+      versus: {
+        activePlayer: 1, // 1 or 2
+        p1: { name: '👤 1P (あなた)', banked: 0, unbanked: 0, streak: 0, maxStreak: 0, flips: 0, hits: 0, turnsLeft: 10, done: false },
+        p2: { name: '🤖 CPU (ふつう)', banked: 0, unbanked: 0, streak: 0, maxStreak: 0, flips: 0, hits: 0, turnsLeft: 10, done: false }
+      }
+    };
+
+    // =========================================
+    // PeerJS 通信対戦エンジン（サンドボックス環境自動フォールバック対応）
+    // =========================================
+    const online = {
+      active: false,
+      isHost: false,
+      roomId: '',
+      mySeat: 1, // 1 = ホスト, 2 = ゲスト
+      hostName: 'ホスト',
+      guestName: '',
+      guestConnected: false,
+      guestReplacedByCpu: false,
+      peer: null,
+      conn: null,
+      bc: null,
+      storageKey: '',
+      storageHandler: null,
+      senderId: 'hl_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36),
+      seenMsgIds: new Set(),
+      joinTimer: null,
+      msgSeq: 0
+    };
+
+    let cutinTimer = null;
+    let loadingTimer = null;
+
+    // 短い接続ID（HL-XXXX）を生成
+    function generateRoomId() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) {
+        code += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return 'HL-' + code;
+    }
+
+    // 自分のオンラインニックネームを取得
+    function getMyOnlineName() {
+      const el = document.getElementById('input-online-name');
+      const raw = el ? el.value.trim() : '';
+      return raw || (online.isHost ? 'ホスト' : 'ゲスト');
+    }
+
+    // ニックネーム変更をロビーや相手へ反映
+    function syncOnlineMyName() {
+      const name = getMyOnlineName();
+      if (!online.active) return;
+      if (online.isHost) {
+        online.hostName = name;
+        updateOnlineLobbyUI();
+        sendOnlinePacket({ type: 'name_update', role: 'host', name });
+      } else {
+        online.guestName = name;
+        updateOnlineLobbyUI();
+        sendOnlinePacket({ type: 'name_update', role: 'guest', name });
+      }
+    }
+
+    // オンラインエラー表示の切り替え
+    function setOnlineError(msg) {
+      const el = document.getElementById('online-error-msg');
+      if (!el) return;
+      if (!msg) {
+        el.textContent = '';
+        el.classList.add('hidden');
+      } else {
+        el.textContent = msg;
+        el.classList.remove('hidden');
+      }
+    }
+
+    // ロビーUI・ステータスバッジ・接続フォームの更新
+    function updateOnlineLobbyUI() {
+      const badge = document.getElementById('online-status-badge');
+      const forms = document.getElementById('online-connect-forms');
+      const lobby = document.getElementById('online-room-lobby');
+      const roomIdText = document.getElementById('online-room-id-text');
+      const p1El = document.getElementById('lobby-p1-name');
+      const p2El = document.getElementById('lobby-p2-name');
+      const hintEl = document.getElementById('online-lobby-hint');
+
+      if (!badge || !forms || !lobby) return;
+
+      if (!online.active) {
+        badge.textContent = '未接続';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-black bg-stone-800 text-stone-300 border border-stone-600';
+        forms.classList.remove('hidden');
+        lobby.classList.add('hidden');
+        updateStartButtonState();
+        return;
+      }
+
+      forms.classList.add('hidden');
+      lobby.classList.remove('hidden');
+      if (roomIdText) roomIdText.textContent = online.roomId || '----';
+      if (p1El) p1El.textContent = online.hostName || 'ホスト';
+
+      if (online.guestConnected) {
+        badge.textContent = '接続完了';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-400 text-stone-950 border border-emerald-200';
+        if (p2El) {
+          p2El.textContent = online.guestName || 'ゲスト';
+          p2El.className = 'font-black text-white truncate';
+        }
+        if (hintEl) {
+          hintEl.textContent = online.isHost
+            ? '相手が入室しました！ルールを確認してスタートできます'
+            : 'ホストが対戦を開始するのを待っています...';
+          hintEl.className = 'text-[11px] font-bold text-emerald-300 text-center';
+        }
+      } else {
+        badge.textContent = online.isHost ? '待機中' : '接続中';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-stone-950 border border-amber-200';
+        if (p2El) {
+          p2El.textContent = '入室待ち...';
+          p2El.className = 'font-black text-stone-400 truncate';
+        }
+        if (hintEl) {
+          hintEl.textContent = online.isHost
+            ? '接続IDを相手に伝えて入室を待っています...'
+            : 'ホストの部屋へ接続しています...';
+          hintEl.className = 'text-[11px] font-bold text-amber-200 text-center';
+        }
+      }
+
+      updateStartButtonState();
+    }
+
+    // スタートボタンの有効・無効とラベルを更新
+    function updateStartButtonState() {
+      const btn = document.getElementById('btn-start-game');
+      if (!btn) return;
+      if (game.mode === 'online') {
+        if (!online.active) {
+          btn.disabled = true;
+          btn.textContent = '🌐 部屋を作るか入室してください';
+        } else if (!online.isHost) {
+          btn.disabled = true;
+          btn.textContent = '⏳ ホストの開始を待っています...';
+        } else if (!online.guestConnected) {
+          btn.disabled = true;
+          btn.textContent = '⏳ 対戦相手の入室待ち...';
+        } else {
+          btn.disabled = false;
+          btn.textContent = '▶ 通信対戦スタート！';
+        }
+      } else {
+        btn.disabled = false;
+        btn.textContent = '▶ ゲームスタート！';
+      }
+    }
+
+    // メッセージIDの重複受信チェック
+    function rememberMessageId(id) {
+      if (!id) return false;
+      if (online.seenMsgIds.has(id)) return true;
+      online.seenMsgIds.add(id);
+      if (online.seenMsgIds.size > 200) {
+        const first = online.seenMsgIds.values().next().value;
+        online.seenMsgIds.delete(first);
+      }
+      return false;
+    }
+
+    // 同一ブラウザ別タブ間リレー（サンドボックス iframe 環境用フォールバック）
+    function setupLocalFallbackBus(roomId) {
+      if (online.bc) {
+        try { online.bc.close(); } catch (_) {}
+        online.bc = null;
+      }
+      if (online.storageHandler) {
+        try { window.removeEventListener('storage', online.storageHandler); } catch (_) {}
+        online.storageHandler = null;
+      }
+
+      online.storageKey = 'asobi51_hl_msg_' + roomId;
+
+      if (typeof BroadcastChannel !== 'undefined') {
+        try {
+          online.bc = new BroadcastChannel('asobi51_hl_online_' + roomId);
+          online.bc.onmessage = (ev) => {
+            if (ev && ev.data) handleIncomingEnvelope(ev.data);
+          };
+        } catch (_) {}
+      }
+
+      online.storageHandler = (e) => {
+        if (!e || e.key !== online.storageKey || !e.newValue) return;
+        try {
+          const env = JSON.parse(e.newValue);
+          handleIncomingEnvelope(env);
+        } catch (_) {}
+      };
+      try {
+        window.addEventListener('storage', online.storageHandler);
+      } catch (_) {}
+    }
+
+    // 通信パケット送信（PeerJS + ローカルリレー併用）
+    function sendOnlinePacket(payload) {
+      if (!online.active || !online.roomId) return;
+      online.msgSeq += 1;
+      const env = {
+        id: online.senderId + '_' + online.msgSeq + '_' + Math.random().toString(36).slice(2, 6),
+        senderId: online.senderId,
+        roomId: online.roomId,
+        payload
+      };
+
+      if (online.conn && online.conn.open) {
+        try {
+          online.conn.send(env);
+        } catch (_) {}
+      }
+      if (online.bc) {
+        try {
+          online.bc.postMessage(env);
+        } catch (_) {}
+      }
+      if (online.storageKey) {
+        try {
+          localStorage.setItem(online.storageKey, JSON.stringify(env));
+        } catch (_) {}
+      }
+    }
+
+    // 通信リソースの後片付け
+    function cleanupOnlineTransport() {
+      if (online.joinTimer) {
+        clearTimeout(online.joinTimer);
+        online.joinTimer = null;
+      }
+      if (online.conn) {
+        try { online.conn.close(); } catch (_) {}
+        online.conn = null;
+      }
+      if (online.peer) {
+        try { online.peer.destroy(); } catch (_) {}
+        online.peer = null;
+      }
+      if (online.bc) {
+        try { online.bc.close(); } catch (_) {}
+        online.bc = null;
+      }
+      if (online.storageHandler) {
+        try { window.removeEventListener('storage', online.storageHandler); } catch (_) {}
+        online.storageHandler = null;
+      }
+      online.storageKey = '';
+      online.seenMsgIds.clear();
+      online.active = false;
+      online.isHost = false;
+      online.roomId = '';
+      online.guestConnected = false;
+      online.guestName = '';
+      online.guestReplacedByCpu = false;
+      online.mySeat = 1;
+    }
+
+    // 部屋から退室する
+    function leaveOnlineRoom(silent) {
+      if (online.active) {
+        sendOnlinePacket({
+          type: 'leave_room',
+          senderRole: online.isHost ? 'host' : 'guest'
+        });
+      }
+      cleanupOnlineTransport();
+      setOnlineError('');
+      updateOnlineLobbyUI();
+      renderRuleToggles();
+      if (!silent) AudioEngine.click();
+    }
+
+    // ホストとして部屋を作成し接続IDを発行する
+    function createOnlineRoom() {
+      AudioEngine.click();
+      setOnlineError('');
+      cleanupOnlineTransport();
+
+      const roomId = generateRoomId();
+      const myName = getMyOnlineName();
+
+      online.active = true;
+      online.isHost = true;
+      online.roomId = roomId;
+      online.mySeat = 1;
+      online.hostName = myName;
+      online.guestConnected = false;
+      online.guestName = '';
+      online.guestReplacedByCpu = false;
+
+      setupLocalFallbackBus(roomId);
+      updateOnlineLobbyUI();
+      renderRuleToggles();
+
+      if (typeof Peer === 'undefined') {
+        return;
+      }
+
+      try {
+        const peer = new Peer(roomId, { debug: 0 });
+        online.peer = peer;
+
+        peer.on('connection', (conn) => {
+          if (online.guestConnected && online.conn && online.conn !== conn) {
+            try {
+              conn.on('open', () => {
+                conn.send({
+                  id: 'rej_' + Date.now(),
+                  senderId: online.senderId,
+                  roomId,
+                  payload: { type: 'join_reject', reason: 'この部屋はすでに満員です。' }
+                });
+                setTimeout(() => { try { conn.close(); } catch (_) {} }, 150);
+              });
+            } catch (_) {}
+            return;
+          }
+
+          online.conn = conn;
+          conn.on('data', (env) => handleIncomingEnvelope(env));
+          conn.on('close', () => handleRemoteDisconnected());
+          conn.on('error', () => handleRemoteDisconnected());
+          if (conn.peerConnection && typeof conn.peerConnection.addEventListener === 'function') {
+            conn.peerConnection.addEventListener('iceconnectionstatechange', () => {
+              const st = conn.peerConnection.iceConnectionState;
+              if (st === 'disconnected' || st === 'failed' || st === 'closed') {
+                handleRemoteDisconnected();
+              }
+            });
+          }
+        });
+
+        peer.on('error', () => {
+          // サンドボックス環境等でWebRTCシグナリングが遮断された場合はローカルリレーを継続使用
+        });
+      } catch (_) {
+        // SecurityError等でもローカルリレーで動作を継続
+      }
+    }
+
+    // ゲストとして接続IDを入力して入室する
+    function joinOnlineRoom() {
+      AudioEngine.click();
+      setOnlineError('');
+
+      const input = document.getElementById('input-join-id');
+      let roomId = input ? input.value.trim().toUpperCase() : '';
+      if (!roomId) {
+        setOnlineError('ホストから共有された接続IDを入力してください。');
+        return;
+      }
+      if (/^[A-Z0-9]{4}$/.test(roomId)) {
+        roomId = 'HL-' + roomId;
+      }
+      if (input) input.value = roomId;
+
+      cleanupOnlineTransport();
+
+      const myName = getMyOnlineName();
+      online.active = true;
+      online.isHost = false;
+      online.roomId = roomId;
+      online.mySeat = 2;
+      online.guestName = myName;
+      online.guestConnected = false;
+
+      setupLocalFallbackBus(roomId);
+      updateOnlineLobbyUI();
+      renderRuleToggles();
+
+      // まず同一ブラウザ別タブ間リレーへ即座に参加要求を送信
+      sendOnlinePacket({ type: 'join_request', name: myName });
+
+      // PeerJS 経由でもホストへ接続を試みる
+      if (typeof Peer !== 'undefined') {
+        try {
+          const peer = new Peer(undefined, { debug: 0 });
+          online.peer = peer;
+
+          peer.on('open', () => {
+            if (!online.active || online.guestConnected) return;
+            try {
+              const conn = peer.connect(roomId, { reliable: true });
+              online.conn = conn;
+              conn.on('open', () => {
+                sendOnlinePacket({ type: 'join_request', name: myName });
+              });
+              conn.on('data', (env) => handleIncomingEnvelope(env));
+              conn.on('close', () => handleRemoteDisconnected());
+              conn.on('error', () => {
+                if (!online.guestConnected) {
+                  setOnlineError('接続に失敗しました。IDを確認してください。');
+                }
+              });
+            } catch (_) {}
+          });
+
+          peer.on('error', () => {
+            // ローカルリレーが繋がっていればエラー表示しない
+          });
+        } catch (_) {}
+      }
+
+      // 一定時間応答がなければ案内表示
+      online.joinTimer = setTimeout(() => {
+        if (online.active && !online.isHost && !online.guestConnected) {
+          setOnlineError('ホストの応答が見つかりません。接続IDと相手の待機状態を確認してください。');
+        }
+      }, 6500);
+    }
+
+    // 接続IDをクリップボードにコピー（iFrame対応 execCommand 使用）
+    function copyOnlineRoomId() {
+      if (!online.roomId) return;
+      AudioEngine.click();
+      const btn = document.getElementById('btn-copy-room-id');
+      const doneFeedback = () => {
+        if (!btn) return;
+        const orig = btn.textContent;
+        btn.textContent = '✅ コピー済';
+        setTimeout(() => { btn.textContent = orig; }, 1400);
+      };
+
+      const ta = document.createElement('textarea');
+      ta.value = online.roomId;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try {
+        document.execCommand('copy');
+        doneFeedback();
+      } catch (_) {
+        setOnlineError('自動コピーできませんでした。IDを長押し・選択してコピーしてください。');
+      } finally {
+        ta.remove();
+      }
+    }
+
+    // 画面上部通知トースト表示
+    function showNotifyToast(message) {
+      let container = document.getElementById('notify-toast-container');
+      if (!container) {
+        container = document.createElement('div');
+        container.id = 'notify-toast-container';
+        container.className = 'fixed top-3 left-1/2 -translate-x-1/2 z-[70] flex flex-col items-center gap-2 pointer-events-none px-3 w-full max-w-md';
+        document.body.appendChild(container);
+      }
+      const toast = document.createElement('div');
+      toast.className = 'w-full px-4 py-2.5 rounded-2xl bg-rose-950/95 border-2 border-rose-400 text-rose-100 font-black text-xs sm:text-sm shadow-2xl text-center transition-opacity duration-300';
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 320);
+      }, 4200);
+    }
+
+    // 切断検知時の通知＆ホスト側でのCPU自動代行処理
+    function handleRemoteDisconnected() {
+      if (!online.active) return;
+      const inGame = !document.getElementById('game-screen').classList.contains('hidden');
+      const resultOpen = !document.getElementById('result-modal').classList.contains('hidden');
+      if (online.isHost) {
+        if (inGame && !resultOpen && online.guestReplacedByCpu) return;
+
+        const prevGuestName = (game.versus && game.versus.p2 && game.versus.p2.name)
+          ? game.versus.p2.name.replace(/^👤\s*/, '')
+          : (online.guestName || 'ゲスト');
+
+        online.guestConnected = false;
+        online.guestName = '';
+        online.conn = null;
+        updateOnlineLobbyUI();
+        if (inGame && !resultOpen) {
+          online.guestReplacedByCpu = true;
+          const cpuLabel = CPU_LEVEL_META[game.cpuLevel] ? CPU_LEVEL_META[game.cpuLevel].label : 'ふつう';
+          game.versus.p2.name = `🤖 CPU (${prevGuestName}代行)`;
+          const noticeText = `⚠️ ${prevGuestName} さんが切断しました！代わりにCPU（${cpuLabel}）が操作します`;
+
+          showNotifyToast(noticeText);
+          showCutin(`⚠️ ${prevGuestName} 切断 → CPUが代行！`);
+          document.getElementById('guide-message').textContent = noticeText;
+          AudioEngine.draw();
+
+          sendOnlinePacket({
+            type: 'player_disconnected_cpu',
+            name: prevGuestName,
+            notice: noticeText,
+            snapshot: buildOnlineSnapshot()
+          });
+
+          if (game.versus.activePlayer === 2 && !game.isBusy) {
+            updateAllUI();
+            scheduleCpuTurnIfNeeded();
+          } else {
+            updateAllUI();
+          }
+        }
+      } else {
+        cleanupOnlineTransport();
+        updateOnlineLobbyUI();
+        renderRuleToggles();
+        if (inGame) {
+          showNotifyToast('⚠️ ホストが退出しました');
+          showCutin('⚠️ ホストが退出しました');
+          document.getElementById('guide-message').textContent = '⚠️ ホストとの接続が切れました。「戻る」からタイトルへ戻れます。';
+          game.isBusy = true;
+          updateAllUI();
+        } else {
+          setOnlineError('ホストが部屋を閉じました。');
+        }
+      }
+    }
+
+    // 受信エンベロープ検証とルーティング
+    function handleIncomingEnvelope(env) {
+      if (!env || typeof env !== 'object') return;
+      if (!online.active || env.roomId !== online.roomId) return;
+      if (env.senderId === online.senderId) return;
+      if (rememberMessageId(env.id)) return;
+      if (!env.payload || typeof env.payload !== 'object') return;
+      handleOnlineMessage(env.payload);
+    }
+
+    // 通信対戦メッセージ本体処理
+    function handleOnlineMessage(msg) {
+      if (msg.type === 'join_request' && online.isHost) {
+        const inGame = !document.getElementById('game-screen').classList.contains('hidden');
+        if (inGame && !online.guestReplacedByCpu) {
+          sendOnlinePacket({ type: 'join_reject', reason: '現在すでに対戦中のため入室できません。' });
+          return;
+        }
+        online.guestConnected = true;
+        online.guestReplacedByCpu = false;
+        online.guestName = (msg.name || 'ゲスト').slice(0, 10);
+        updateOnlineLobbyUI();
+        sendOnlinePacket({
+          type: 'join_accept',
+          hostName: online.hostName,
+          config: {
+            format: game.format,
+            turnCount: game.turnCount,
+            rules: { ...game.rules },
+            cpuLevel: game.cpuLevel
+          }
+        });
+      } else if (msg.type === 'join_accept' && !online.isHost) {
+        if (online.joinTimer) {
+          clearTimeout(online.joinTimer);
+          online.joinTimer = null;
+        }
+        online.guestConnected = true;
+        online.hostName = msg.hostName || 'ホスト';
+        if (msg.config) {
+          game.format = msg.config.format || 'streak';
+          game.turnCount = msg.config.turnCount || 10;
+          if (msg.config.rules) game.rules = { ...game.rules, ...msg.config.rules };
+          if (msg.config.cpuLevel) game.cpuLevel = msg.config.cpuLevel;
+        }
+        setOnlineError('');
+        updateOnlineLobbyUI();
+        setFormat(game.format, true);
+        setTurnCount(game.turnCount, true);
+        renderRuleToggles();
+        AudioEngine.win(1);
+      } else if (msg.type === 'join_reject' && !online.isHost) {
+        cleanupOnlineTransport();
+        updateOnlineLobbyUI();
+        renderRuleToggles();
+        setOnlineError(msg.reason || '入室が拒否されました。');
+      } else if (msg.type === 'name_update') {
+        if (online.isHost && msg.role === 'guest') {
+          online.guestName = (msg.name || 'ゲスト').slice(0, 10);
+        } else if (!online.isHost && msg.role === 'host') {
+          online.hostName = (msg.name || 'ホスト').slice(0, 10);
+        }
+        updateOnlineLobbyUI();
+      } else if (msg.type === 'config_sync' && !online.isHost) {
+        if (msg.format) game.format = msg.format;
+        if (msg.turnCount) game.turnCount = msg.turnCount;
+        if (msg.rules) game.rules = { ...game.rules, ...msg.rules };
+        if (msg.cpuLevel) game.cpuLevel = msg.cpuLevel;
+        setFormat(game.format, true);
+        setTurnCount(game.turnCount, true);
+        renderRuleToggles();
+      } else if (msg.type === 'leave_room') {
+        handleRemoteDisconnected();
+      } else if (msg.type === 'start_loading' && !online.isHost) {
+        runLoadingOverlay(() => {});
+      } else if (msg.type === 'init_game' && !online.isHost) {
+        if (loadingTimer) {
+          clearInterval(loadingTimer);
+          loadingTimer = null;
+        }
+        document.getElementById('loading-overlay').classList.add('hidden');
+        document.getElementById('result-modal').classList.add('hidden');
+        document.getElementById('home-screen').classList.add('hidden');
+        document.getElementById('game-screen').classList.remove('hidden');
+        applyOnlineSnapshot(msg.snapshot);
+        resetNextCardFaceDown();
+        renderCurrentCard(true);
+        showCutin('⚔️ 対戦スタート！');
+        AudioEngine.deal();
+      } else if (msg.type === 'guess_request' && online.isHost) {
+        if (!game.isBusy && game.versus.activePlayer === 2 && !online.guestReplacedByCpu) {
+          processGuessAction(msg.guess, 2);
+        }
+      } else if (msg.type === 'bank_request' && online.isHost) {
+        if (!game.isBusy && game.versus.activePlayer === 2 && !online.guestReplacedByCpu) {
+          processBankAction(2);
+        }
+      } else if (msg.type === 'flip_result' && !online.isHost) {
+        game.isBusy = true;
+        updateControlsUI();
+        applyGuessPresentation(msg.ev, () => {
+          applyOnlineSnapshot(msg.snapshotAfter);
+          if (!msg.willEnd) {
+            resetNextCardFaceDown();
+            renderCurrentCard(true);
+            game.isBusy = false;
+            updateAllUI();
+          }
+        });
+      } else if (msg.type === 'bank_result' && !online.isHost) {
+        AudioEngine.save();
+        showCutin(msg.cutinText || '💰 スコア確定！');
+        applyOnlineSnapshot(msg.snapshotAfter);
+        game.isBusy = false;
+        updateAllUI();
+      } else if (msg.type === 'game_over') {
+        applyOnlineSnapshot(msg.snapshot);
+        renderVersusResultModal(msg.p1, msg.p2);
+      } else if (msg.type === 'player_disconnected_cpu') {
+        if (msg.notice) showNotifyToast(msg.notice);
+        showCutin(`⚠️ ${msg.name || 'ゲスト'} 切断 → CPUが代行！`);
+        AudioEngine.draw();
+        if (msg.snapshot) applyOnlineSnapshot(msg.snapshot);
+      }
+    }
+
+    // 通信同期用スナップショット作成
+    function buildOnlineSnapshot() {
+      return {
+        format: game.format,
+        turnCount: game.turnCount,
+        rules: { ...game.rules },
+        deck: game.deck.map(c => ({ ...c })),
+        currentCard: game.currentCard ? { ...game.currentCard } : null,
+        history: game.history.map(c => ({ ...c })),
+        versus: {
+          activePlayer: game.versus.activePlayer,
+          p1: { ...game.versus.p1 },
+          p2: { ...game.versus.p2 }
+        },
+        guideText: document.getElementById('guide-message') ? document.getElementById('guide-message').textContent : ''
+      };
+    }
+
+    // 受信スナップショットを反映
+    function applyOnlineSnapshot(snap) {
+      if (!snap) return;
+      if (snap.format) game.format = snap.format;
+      if (snap.turnCount) game.turnCount = snap.turnCount;
+      if (snap.rules) game.rules = { ...game.rules, ...snap.rules };
+      if (Array.isArray(snap.deck)) game.deck = snap.deck.map(c => ({ ...c }));
+      if (snap.currentCard) game.currentCard = { ...snap.currentCard };
+      if (Array.isArray(snap.history)) game.history = snap.history.map(c => ({ ...c }));
+      if (snap.versus) {
+        game.versus.activePlayer = snap.versus.activePlayer;
+        if (snap.versus.p1) game.versus.p1 = { ...snap.versus.p1 };
+        if (snap.versus.p2) game.versus.p2 = { ...snap.versus.p2 };
+      }
+      if (snap.guideText && document.getElementById('guide-message')) {
+        document.getElementById('guide-message').textContent = snap.guideText;
+      }
+      renderCurrentCard(false);
+      updateAllUI();
+    }
+
+    // ホストのルール変更をゲストへ即時同期
+    function syncConfigIfHost() {
+      if (game.mode === 'online' && online.active && online.isHost) {
+        sendOnlinePacket({
+          type: 'config_sync',
+          format: game.format,
+          turnCount: game.turnCount,
+          rules: { ...game.rules },
+          cpuLevel: game.cpuLevel
+        });
+      }
+    }
+
+    // =========================================
+    // 自己ベスト記録の読み書き（localStorage安全ラップ）
+    // =========================================
+    function loadBest() {
+      try {
+        const raw = localStorage.getItem(BEST_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (typeof parsed.score === 'number') game.best.score = parsed.score;
+          if (typeof parsed.streak === 'number') game.best.streak = parsed.streak;
+        }
+      } catch (_) {}
+      updateBestUI();
+    }
+
+    function saveBest() {
+      try {
+        localStorage.setItem(BEST_KEY, JSON.stringify(game.best));
+      } catch (_) {}
+      updateBestUI();
+    }
+
+    function updateBestUI() {
+      const hs = document.getElementById('home-best-score');
+      const hst = document.getElementById('home-best-streak');
+      const huds = document.getElementById('hud-solo-best');
+      if (hs) hs.textContent = String(game.best.score);
+      if (hst) hst.textContent = String(game.best.streak);
+      if (huds) huds.textContent = String(game.best.score);
+    }
+
+    // =========================================
+    // ホーム画面のモード・難易度・形式・ルール切替
+    // =========================================
+    function setMode(mode, silent) {
+      if (!silent) AudioEngine.click();
+      game.mode = mode;
+
+      const modes = ['solo', 'cpu', 'versus', 'online'];
+      const hints = {
+        solo: '連勝記録＆ハイスコアに挑戦',
+        cpu: 'CPUと知略バトル',
+        versus: '1台で2人交互に対戦',
+        online: '接続IDで遠くの友達と対戦'
+      };
+      const hintEl = document.getElementById('mode-sub-hint');
+      if (hintEl) hintEl.textContent = hints[mode] || '';
+
+      const activeClass = 'btn-toy py-2 px-1.5 rounded-xl font-black text-[11px] sm:text-xs border-2 bg-gradient-to-b from-amber-300 to-amber-500 text-stone-950 border-amber-100 shadow-[0_3px_0_#92400e]';
+      const inactiveClass = 'btn-toy py-2 px-1.5 rounded-xl font-black text-[11px] sm:text-xs border-2 bg-stone-900/70 text-stone-200 border-stone-600/70 hover:bg-stone-800/80';
+
+      modes.forEach(m => {
+        const btn = document.getElementById('btn-mode-' + m);
+        const panel = document.getElementById('subpanel-' + m);
+        if (btn) btn.className = (m === mode) ? activeClass : inactiveClass;
+        if (panel) panel.classList.toggle('hidden', m !== mode);
+      });
+
+      updateOnlineLobbyUI();
+      renderRuleToggles();
+    }
+
+    function setCpuLevel(level, silent) {
+      if (!silent) AudioEngine.click();
+      if (!CPU_LEVEL_META[level]) return;
+      game.cpuLevel = level;
+
+      const descEl = document.getElementById('cpu-ai-desc');
+      if (descEl) descEl.textContent = CPU_LEVEL_META[level].desc;
+
+      const activeClass = 'btn-toy py-1.5 px-2 rounded-lg text-xs font-black bg-emerald-400 text-stone-950 border border-emerald-200 shadow-[0_2px_0_#065f46]';
+      const inactiveClass = 'btn-toy py-1.5 px-2 rounded-lg text-xs font-black bg-stone-800 text-stone-300 border border-stone-600';
+
+      ['easy', 'normal', 'hard'].forEach(lv => {
+        const btn = document.getElementById('btn-cpu-' + lv);
+        if (btn) btn.className = (lv === level) ? activeClass : inactiveClass;
+      });
+    }
+
+    function updateFormatHintText() {
+      const hintEl = document.getElementById('format-hint-label');
+      if (!hintEl) return;
+      if (game.format === 'streak') {
+        hintEl.textContent = '連勝倍率＆確定タイミング勝負';
+      } else {
+        hintEl.textContent = `全${game.turnCount}ターンの合計スコア勝負`;
+      }
+    }
+
+    function setFormat(format, silent) {
+      if (game.mode === 'online' && online.active && !online.isHost && !silent) return;
+      if (!silent) AudioEngine.click();
+      game.format = format;
+
+      const activeClass = 'btn-toy py-2 px-2 rounded-xl font-black text-xs border-2 bg-gradient-to-b from-emerald-400 to-emerald-600 text-stone-950 border-emerald-200 shadow-[0_3px_0_#065f46]';
+      const inactiveClass = 'btn-toy py-2 px-2 rounded-xl font-black text-xs border-2 bg-stone-900/70 text-stone-200 border-stone-600/70 hover:bg-stone-800/80';
+
+      const bStreak = document.getElementById('btn-format-streak');
+      const bTurns = document.getElementById('btn-format-turns');
+      const turnSel = document.getElementById('turn-count-selector');
+
+      if (bStreak) bStreak.className = (format === 'streak') ? activeClass : inactiveClass;
+      if (bTurns) bTurns.className = (format === 'turns') ? activeClass : inactiveClass;
+      if (turnSel) turnSel.classList.toggle('hidden', format !== 'turns');
+
+      updateFormatHintText();
+      if (!silent) syncConfigIfHost();
+    }
+
+    function setTurnCount(count, silent) {
+      if (game.mode === 'online' && online.active && !online.isHost && !silent) return;
+      if (!silent) AudioEngine.click();
+      game.turnCount = count;
+
+      const activeClass = 'px-2.5 py-1 rounded-lg text-xs font-black bg-amber-400 text-stone-950 border border-amber-200';
+      const inactiveClass = 'px-2.5 py-1 rounded-lg text-xs font-black bg-stone-800 text-stone-300 border border-stone-600';
+
+      [5, 7, 10].forEach(n => {
+        const el = document.getElementById('turn-opt-' + n);
+        if (el) el.className = (n === count) ? activeClass : inactiveClass;
+      });
+
+      updateFormatHintText();
+      if (!silent) syncConfigIfHost();
+    }
+
+    function toggleRule(key) {
+      if (game.mode === 'online' && online.active && !online.isHost) return;
+      AudioEngine.click();
+      game.rules[key] = !game.rules[key];
+      renderRuleToggles();
+      syncConfigIfHost();
+    }
+
+    function renderRuleToggles() {
+      const ruleMeta = {
+        aceStrong: {
+          onDesc: '最強（Kより強い）',
+          offDesc: '最弱（2より弱い）',
+          onBadge: '最強',
+          offBadge: '最弱'
+        },
+        drawSafe: {
+          onDesc: 'セーフ（継続 +50pt）',
+          offDesc: 'アウト（失敗扱い）',
+          onBadge: 'セーフ',
+          offBadge: 'アウト'
+        },
+        useJoker: {
+          onDesc: 'あり（2枚・無条件大当たり）',
+          offDesc: 'なし（通常52枚のみ）',
+          onBadge: 'あり',
+          offBadge: 'なし'
+        },
+        showHint: {
+          onDesc: 'ON（残枚数から確率表示）',
+          offDesc: 'OFF（確率を隠して真剣勝負）',
+          onBadge: 'ON',
+          offBadge: 'OFF'
+        }
+      };
+
+      const isLockedGuest = (game.mode === 'online' && online.active && !online.isHost);
+
+      Object.keys(ruleMeta).forEach(key => {
+        const on = Boolean(game.rules[key]);
+        const meta = ruleMeta[key];
+        const btn = document.getElementById('toggle-' + key);
+        const desc = document.getElementById('desc-' + key);
+        const badge = document.getElementById('badge-' + key);
+
+        if (btn) {
+          btn.disabled = isLockedGuest;
+          btn.className = on
+            ? 'btn-toy flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-950/70 border border-emerald-400/50 text-left'
+            : 'btn-toy flex items-center justify-between px-3 py-2 rounded-xl bg-stone-900/75 border border-stone-600/60 text-left';
+        }
+        if (desc) {
+          desc.textContent = on ? meta.onDesc : meta.offDesc;
+          desc.className = on ? 'text-[11px] font-bold text-emerald-300' : 'text-[11px] font-bold text-stone-400';
+        }
+        if (badge) {
+          badge.textContent = on ? meta.onBadge : meta.offBadge;
+          badge.className = on
+            ? 'px-2 py-0.5 rounded-md text-[10px] font-black bg-emerald-400 text-stone-950'
+            : 'px-2 py-0.5 rounded-md text-[10px] font-black bg-stone-700 text-stone-200';
+        }
+      });
+
+      const fmtStreak = document.getElementById('btn-format-streak');
+      const fmtTurns = document.getElementById('btn-format-turns');
+      if (fmtStreak) fmtStreak.disabled = isLockedGuest;
+      if (fmtTurns) fmtTurns.disabled = isLockedGuest;
+      [5, 7, 10].forEach(n => {
+        const opt = document.getElementById('turn-opt-' + n);
+        if (opt) opt.disabled = isLockedGuest;
+      });
+
+      const rankOrderEl = document.getElementById('rank-order-text');
+      if (rankOrderEl) {
+        rankOrderEl.textContent = game.rules.aceStrong
+          ? '強さ順：弱 2 < 3 < 4 < 5 < 6 < 7 < 8 < 9 < 10 < J < Q < K < A 強'
+          : '強さ順：弱 A < 2 < 3 < 4 < 5 < 6 < 7 < 8 < 9 < 10 < J < Q < K 強';
+      }
+    }
+
+    function buildRuleSummaryText() {
+      const modeMap = {
+        solo: '👤 1人でプレイ',
+        cpu: `🤖 CPUと対戦（${CPU_LEVEL_META[game.cpuLevel].label}）`,
+        versus: '👥 2人で交代対戦',
+        online: '🌐 オンライン通信対戦'
+      };
+      const fmtText = game.format === 'streak' ? '連勝チャレンジ' : `ターン勝負（${game.turnCount}T）`;
+      return `${modeMap[game.mode] || ''} ｜ ${fmtText}`;
+    }
+
+    // =========================================
+    // モーダル・効果音・ナビゲーション
+    // =========================================
+    function openRulesModal() {
+      AudioEngine.click();
+      document.getElementById('rules-modal').classList.remove('hidden');
+    }
+
+    function closeRulesModal() {
+      AudioEngine.click();
+      document.getElementById('rules-modal').classList.add('hidden');
+    }
+
+    function toggleSound() {
+      const on = AudioEngine.toggle();
+      updateSoundButtons(on);
+      if (on) AudioEngine.click();
+    }
+
+    function updateSoundButtons(on) {
+      const hBtn = document.getElementById('home-sound-btn');
+      const gBtn = document.getElementById('game-sound-btn');
+      if (hBtn) hBtn.textContent = on ? '🔊 効果音 ON' : '🔇 効果音 OFF';
+      if (gBtn) gBtn.textContent = on ? '🔊 音' : '🔇 消';
+    }
+
+    function goHome() {
+      AudioEngine.click();
+      clearCpuTimer();
+      if (loadingTimer) {
+        clearInterval(loadingTimer);
+        loadingTimer = null;
+      }
+      if (game.mode === 'online' && online.active && online.guestReplacedByCpu) {
+        cleanupOnlineTransport();
+      }
+      game.isBusy = false;
+      hideCpuThought();
+      document.getElementById('loading-overlay').classList.add('hidden');
+      document.getElementById('result-modal').classList.add('hidden');
+      document.getElementById('rules-modal').classList.add('hidden');
+      document.getElementById('game-screen').classList.add('hidden');
+      document.getElementById('home-screen').classList.remove('hidden');
+      updateBestUI();
+      updateOnlineLobbyUI();
+      renderRuleToggles();
+    }
+
+    // =========================================
+    // トランプカード生成＆確率計算
+    // =========================================
+    function createDeck() {
+      const suits = ['♠', '♥', '♦', '♣'];
+      const deck = [];
+      for (const suit of suits) {
+        for (let rank = 1; rank <= 13; rank++) {
+          deck.push({ suit, rank, isJoker: false });
+        }
+      }
+      if (game.rules.useJoker) {
+        deck.push({ suit: 'JOKER', rank: 0, isJoker: true });
+        deck.push({ suit: 'JOKER', rank: 0, isJoker: true });
+      }
+      return shuffleDeck(deck);
+    }
+
+    function shuffleDeck(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = a[i];
+        a[i] = a[j];
+        a[j] = tmp;
+      }
+      return a;
+    }
+
+    function getCardStrength(card) {
+      if (!card || card.isJoker) return 0;
+      if (card.rank === 1) return game.rules.aceStrong ? 14 : 1;
+      return card.rank;
+    }
+
+    function getCardRankText(card) {
+      if (!card) return '';
+      if (card.isJoker) return 'JK';
+      if (card.rank === 1) return 'A';
+      if (card.rank === 11) return 'J';
+      if (card.rank === 12) return 'Q';
+      if (card.rank === 13) return 'K';
+      return String(card.rank);
+    }
+
+    function getCardRankBadgeText(card) {
+      if (!card) return '---';
+      if (card.isJoker) return '★ JOKER（無条件勝）';
+      const label = getCardRankText(card);
+      const str = getCardStrength(card);
+      return label === String(str) ? `強さ ${str}` : `${label}（強さ ${str}）`;
+    }
+
+    function isRedSuit(suit) {
+      return suit === '♥' || suit === '♦';
+    }
+
+    function renderCardFaceHTML(card) {
+      if (!card) return '';
+      if (card.isJoker) {
+        return `
+          <div class="w-full h-full flex flex-col items-center justify-between text-purple-700 font-black">
+            <div class="w-full flex items-center justify-between text-xs sm:text-sm leading-none">
+              <span>JK</span>
+              <span>★</span>
+            </div>
+            <div class="flex flex-col items-center justify-center my-auto">
+              <span class="text-4xl sm:text-5xl leading-none">🃏</span>
+              <span class="text-[10px] sm:text-xs font-black tracking-widest text-amber-600 mt-1">JOKER</span>
+            </div>
+            <div class="w-full flex items-center justify-between text-xs sm:text-sm leading-none rotate-180">
+              <span>JK</span>
+              <span>★</span>
+            </div>
+          </div>
+        `;
+      }
+      const rankTxt = getCardRankText(card);
+      const colorCls = isRedSuit(card.suit) ? 'text-rose-600' : 'text-stone-900';
+      return `
+        <div class="w-full h-full flex flex-col items-center justify-between ${colorCls} font-black">
+          <div class="w-full flex flex-col items-start leading-none">
+            <span class="text-base sm:text-lg">${rankTxt}</span>
+            <span class="text-xs sm:text-sm">${card.suit}</span>
+          </div>
+          <div class="text-4xl sm:text-5xl leading-none my-auto drop-shadow-xs">
+            ${card.suit}
+          </div>
+          <div class="w-full flex flex-col items-start leading-none rotate-180">
+            <span class="text-base sm:text-lg">${rankTxt}</span>
+            <span class="text-xs sm:text-sm">${card.suit}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function getMultiplier(streak) {
+      const table = [1.0, 1.0, 1.2, 1.5, 1.8, 2.2, 2.6, 3.0, 3.5, 4.0];
+      if (streak < table.length) return table[Math.max(0, streak)];
+      return Math.round((4.0 + (streak - 9) * 0.5) * 10) / 10;
+    }
+
+    // 残り山札から正確な HIGH / DRAW / LOW 確率を算出
+    function getProbabilities() {
+      const total = game.deck.length;
+      if (!game.currentCard || total === 0) {
+        return { total, highCount: 0, drawCount: 0, lowCount: 0, jokerCount: 0, highPct: 50, drawPct: 0, lowPct: 50, highWinPct: 50, lowWinPct: 50 };
+      }
+
+      if (game.currentCard.isJoker) {
+        return {
+          total,
+          highCount: total,
+          drawCount: 0,
+          lowCount: total,
+          jokerCount: 0,
+          highPct: 50,
+          drawPct: 0,
+          lowPct: 50,
+          highWinPct: 100,
+          lowWinPct: 100
+        };
+      }
+
+      const curStr = getCardStrength(game.currentCard);
+      let highCount = 0;
+      let drawCount = 0;
+      let lowCount = 0;
+      let jokerCount = 0;
+
+      for (const c of game.deck) {
+        if (c.isJoker) {
+          jokerCount++;
+        } else {
+          const s = getCardStrength(c);
+          if (s > curStr) highCount++;
+          else if (s < curStr) lowCount++;
+          else drawCount++;
+        }
+      }
+
+      const nonJoker = highCount + drawCount + lowCount;
+      const highPct = nonJoker > 0 ? Math.round((highCount / nonJoker) * 100) : 0;
+      const drawPct = nonJoker > 0 ? Math.round((drawCount / nonJoker) * 100) : 0;
+      const lowPct = nonJoker > 0 ? Math.max(0, 100 - highPct - drawPct) : 0;
+
+      const drawBonus = game.rules.drawSafe ? drawCount : 0;
+      const highWinPct = Math.round(((highCount + jokerCount + drawBonus) / total) * 100);
+      const lowWinPct = Math.round(((lowCount + jokerCount + drawBonus) / total) * 100);
+
+      return { total, highCount, drawCount, lowCount, jokerCount, highPct, drawPct, lowPct, highWinPct, lowWinPct };
+    }
+
+    // =========================================
+    // 手番・CPU状態ヘルパー
+    // =========================================
+    function isCpuTurnNow() {
+      if (game.versus.activePlayer !== 2) return false;
+      return game.mode === 'cpu' || (game.mode === 'online' && online.isHost && online.guestReplacedByCpu);
+    }
+
+    function isRemoteOnlineTurnNow() {
+      if (game.mode !== 'online') return false;
+      if (online.isHost && online.guestReplacedByCpu && game.versus.activePlayer === 2) return false;
+      return game.versus.activePlayer !== online.mySeat;
+    }
+
+    function clearCpuTimer() {
+      if (game.cpuTimer) {
+        clearTimeout(game.cpuTimer);
+        game.cpuTimer = null;
+      }
+    }
+
+    function setCpuThought(text, showDots) {
+      const box = document.getElementById('cpu-thought-container');
+      const txt = document.getElementById('cpu-thought-text');
+      const dots = document.getElementById('cpu-thought-dots');
+      if (box) box.classList.remove('hidden');
+      if (txt) txt.textContent = text;
+      if (dots) dots.classList.toggle('hidden', !showDots);
+    }
+
+    function hideCpuThought() {
+      const box = document.getElementById('cpu-thought-container');
+      if (box) box.classList.add('hidden');
+    }
+
+    // =========================================
+    // ロード画面＆ゲーム初期化
+    // =========================================
+    function beginGameWithLoading() {
+      if (game.mode === 'online') {
+        if (!online.active || !online.guestConnected) {
+          const msg = online.guestReplacedByCpu
+            ? '⚠️ ゲストが切断しているため、再戦するにはタイトルへ戻ってください。'
+            : '対戦相手が入室してから開始してください。';
+          setOnlineError(msg);
+          if (!document.getElementById('result-modal').classList.contains('hidden')) {
+            showNotifyToast(msg);
+          }
+          return;
+        }
+        if (!online.isHost) return;
+        sendOnlinePacket({ type: 'start_loading' });
+      }
+
+      AudioEngine.click();
+      runLoadingOverlay(() => {
+        initNewGame();
+      });
+    }
+
+    function runLoadingOverlay(onComplete) {
+      clearCpuTimer();
+      if (loadingTimer) {
+        clearInterval(loadingTimer);
+        loadingTimer = null;
+      }
+
+      document.getElementById('result-modal').classList.add('hidden');
+      document.getElementById('home-screen').classList.add('hidden');
+      document.getElementById('rules-modal').classList.add('hidden');
+
+      const overlay = document.getElementById('loading-overlay');
+      const bar = document.getElementById('loading-progress-bar');
+      const pctEl = document.getElementById('loading-percent-text');
+      const summaryEl = document.getElementById('loading-rule-summary');
+      if (summaryEl) summaryEl.textContent = buildRuleSummaryText();
+
+      overlay.classList.remove('hidden');
+      let progress = 0;
+      if (bar) bar.style.width = '0%';
+      if (pctEl) pctEl.textContent = '0%';
+
+      loadingTimer = setInterval(() => {
+        progress += Math.floor(Math.random() * 18) + 12;
+        if (progress >= 100) {
+          progress = 100;
+          if (bar) bar.style.width = '100%';
+          if (pctEl) pctEl.textContent = '100%';
+          clearInterval(loadingTimer);
+          loadingTimer = null;
+          setTimeout(() => {
+            overlay.classList.add('hidden');
+            if (typeof onComplete === 'function') onComplete();
+          }, 160);
+        } else {
+          if (bar) bar.style.width = progress + '%';
+          if (pctEl) pctEl.textContent = progress + '%';
+        }
+      }, 95);
+    }
+
+    function initNewGame() {
+      clearCpuTimer();
+      hideCpuThought();
+
+      game.deck = createDeck();
+      game.currentCard = game.deck.pop();
+      // 最初の基準カードにジョーカーが出た場合は引き直す（通常カードからスタート）
+      if (game.currentCard && game.currentCard.isJoker && game.deck.length > 0) {
+        const swapIdx = game.deck.findIndex(c => !c.isJoker);
+        if (swapIdx >= 0) {
+          const normal = game.deck.splice(swapIdx, 1)[0];
+          game.deck.push(game.currentCard);
+          game.deck = shuffleDeck(game.deck);
+          game.currentCard = normal;
+        }
+      }
+      game.history = [game.currentCard];
+      game.isBusy = false;
+      if (game.mode === 'online' && online.isHost) {
+        online.guestReplacedByCpu = false;
+      }
+
+      game.solo = {
+        banked: 0,
+        unbanked: 0,
+        streak: 0,
+        maxStreak: 0,
+        flips: 0,
+        hits: 0,
+        turnsLeft: game.turnCount
+      };
+
+      const p1Input = document.getElementById('input-p1-name');
+      const p2Input = document.getElementById('input-p2-name');
+      let p1Name = '👤 1P (あなた)';
+      let p2Name = `🤖 CPU (${CPU_LEVEL_META[game.cpuLevel].label})`;
+
+      if (game.mode === 'versus') {
+        p1Name = '👤 ' + ((p1Input && p1Input.value.trim()) ? p1Input.value.trim() : '1P');
+        p2Name = '👤 ' + ((p2Input && p2Input.value.trim()) ? p2Input.value.trim() : '2P');
+      } else if (game.mode === 'online') {
+        p1Name = '👤 ' + (online.hostName || 'ホスト');
+        p2Name = '👤 ' + (online.guestName || 'ゲスト');
+      }
+
+      game.versus = {
+        activePlayer: 1,
+        p1: { name: p1Name, banked: 0, unbanked: 0, streak: 0, maxStreak: 0, flips: 0, hits: 0, turnsLeft: game.turnCount, done: false },
+        p2: { name: p2Name, banked: 0, unbanked: 0, streak: 0, maxStreak: 0, flips: 0, hits: 0, turnsLeft: game.turnCount, done: false }
+      };
+
+      document.getElementById('game-screen').classList.remove('hidden');
+      resetNextCardFaceDown();
+      renderCurrentCard(true);
+      updateAllUI();
+
+      document.getElementById('guide-message').textContent = game.mode === 'solo'
+        ? '基準カードより次のカードは「HIGH」か「LOW」か予想しよう！'
+        : `${game.versus.p1.name} の番！基準カードより大きいか小さいか選ぼう！`;
+
+      showCutin(game.mode === 'solo' ? '🔥 ゲームスタート！' : '⚔️ 対戦スタート！');
+      AudioEngine.deal();
+
+      if (game.mode === 'online' && online.isHost) {
+        sendOnlinePacket({
+          type: 'init_game',
+          snapshot: buildOnlineSnapshot()
+        });
+      }
+    }
+
+    // =========================================
+    // UI描画＆ビジュアル演出
+    // =========================================
+    function showCutin(text, variant) {
+      const overlay = document.getElementById('cutin-overlay');
+      const box = document.getElementById('cutin-box');
+      if (!overlay || !box) return;
+
+      if (cutinTimer) {
+        clearTimeout(cutinTimer);
+        cutinTimer = null;
+      }
+
+      box.textContent = text;
+      let grad = 'from-amber-300 via-yellow-200 to-amber-400 text-stone-950 border-white';
+      if (variant === 'miss') {
+        grad = 'from-rose-600 via-red-500 to-rose-700 text-white border-rose-200';
+      } else if (variant === 'joker') {
+        grad = 'from-purple-500 via-fuchsia-400 to-amber-300 text-white border-yellow-200';
+      } else if (variant === 'draw') {
+        grad = 'from-sky-400 via-cyan-300 to-amber-200 text-stone-950 border-white';
+      } else if (variant === 'save') {
+        grad = 'from-emerald-400 via-teal-300 to-amber-200 text-stone-950 border-white';
+      }
+
+      box.className = `cutin-banner-anim px-6 py-3 rounded-2xl bg-gradient-to-r ${grad} border-4 font-black text-base sm:text-xl shadow-2xl text-center`;
+      overlay.classList.remove('hidden');
+      // アニメーション再起動
+      box.style.animation = 'none';
+      void box.offsetWidth;
+      box.style.animation = '';
+
+      cutinTimer = setTimeout(() => {
+        overlay.classList.add('hidden');
+        cutinTimer = null;
+      }, 1350);
+    }
+
+    function triggerShake() {
+      const frame = document.getElementById('game-wood-frame');
+      if (!frame) return;
+      frame.classList.remove('shake-effect');
+      void frame.offsetWidth;
+      frame.classList.add('shake-effect');
+    }
+
+    function spawnConfetti(count = 46) {
+      const colors = ['#fbbf24', '#34d399', '#38bdf8', '#fb7185', '#fef3c7', '#c084fc'];
+      for (let i = 0; i < count; i++) {
+        const piece = document.createElement('div');
+        piece.className = 'confetti-piece rounded-xs';
+        piece.style.left = Math.random() * 100 + 'vw';
+        piece.style.width = (Math.random() * 6 + 6) + 'px';
+        piece.style.height = (Math.random() * 10 + 8) + 'px';
+        piece.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        piece.style.animationDuration = (Math.random() * 2 + 2.2) + 's';
+        piece.style.animationDelay = (Math.random() * 0.6) + 's';
+        document.body.appendChild(piece);
+        setTimeout(() => piece.remove(), 4800);
+      }
+    }
+
+    function renderCurrentCard(animateDeal) {
+      const container = document.getElementById('current-card-container');
+      const badge = document.getElementById('current-card-rank-badge');
+      if (!container || !game.currentCard) return;
+
+      container.innerHTML = `
+        <div class="w-full h-full card-front-static p-2 sm:p-2.5 flex flex-col justify-between ${animateDeal ? 'card-deal-anim' : ''}">
+          ${renderCardFaceHTML(game.currentCard)}
+        </div>
+      `;
+      if (badge) badge.textContent = getCardRankBadgeText(game.currentCard);
+    }
+
+    function resetNextCardFaceDown() {
+      const flipper = document.getElementById('next-card-flipper');
+      const badge = document.getElementById('next-card-rank-badge');
+      if (flipper) {
+        flipper.style.transition = 'none';
+        flipper.classList.remove('flipped');
+        void flipper.offsetWidth;
+        flipper.style.transition = '';
+        flipper.classList.add('next-card-waiting');
+      }
+      if (badge) {
+        badge.textContent = '予想待ち';
+        badge.className = 'mt-1.5 px-2.5 py-0.5 rounded-full bg-black/45 border border-white/15 text-[11px] font-extrabold text-stone-300';
+      }
+    }
+
+    function revealNextCard(card) {
+      const flipper = document.getElementById('next-card-flipper');
+      const front = document.getElementById('next-card-front');
+      const badge = document.getElementById('next-card-rank-badge');
+      if (!flipper || !front) return;
+
+      front.innerHTML = renderCardFaceHTML(card);
+      flipper.classList.remove('next-card-waiting');
+      flipper.classList.add('flipped');
+
+      if (badge) {
+        badge.textContent = getCardRankBadgeText(card);
+        badge.className = 'mt-1.5 px-2.5 py-0.5 rounded-full bg-sky-950/90 border border-sky-400/50 text-[11px] font-extrabold text-sky-200';
+      }
+    }
+
+    function renderHistory() {
+      const strip = document.getElementById('card-history-strip');
+      const label = document.getElementById('history-total-label');
+      if (!strip) return;
+
+      if (label) label.textContent = `履歴: ${game.history.length}枚`;
+      const recent = game.history.slice().reverse().slice(0, 24);
+      strip.innerHTML = recent.map((c, idx) => {
+        const ring = idx === 0 ? 'ring-2 ring-amber-300' : 'opacity-90';
+        if (c.isJoker) {
+          return `<div class="shrink-0 w-8 h-11 rounded-md bg-gradient-to-b from-purple-100 to-amber-100 border border-purple-400 ${ring} flex flex-col items-center justify-center text-purple-700 font-black text-[10px] leading-tight"><span>JK</span><span>🃏</span></div>`;
+        }
+        const red = isRedSuit(c.suit) ? 'text-rose-600' : 'text-stone-900';
+        return `<div class="shrink-0 w-8 h-11 rounded-md bg-amber-50 border border-stone-300 ${ring} flex flex-col items-center justify-center ${red} font-black text-[10px] leading-tight"><span>${getCardRankText(c)}</span><span>${c.suit}</span></div>`;
+      }).join('');
+    }
+
+    function updateProbabilityUI() {
+      const box = document.getElementById('probability-bar-container');
+      const p = getProbabilities();
+
+      if (box) box.classList.toggle('hidden', !game.rules.showHint);
+
+      const bHighPct = document.getElementById('btn-high-pct');
+      const bLowPct = document.getElementById('btn-low-pct');
+      if (game.rules.showHint) {
+        document.getElementById('prob-high-pct').textContent = String(p.highPct);
+        document.getElementById('prob-draw-pct').textContent = String(p.drawPct);
+        document.getElementById('prob-low-pct').textContent = String(p.lowPct);
+        document.getElementById('bar-high').style.width = p.highPct + '%';
+        document.getElementById('bar-draw').style.width = p.drawPct + '%';
+        document.getElementById('bar-low').style.width = p.lowPct + '%';
+        if (bHighPct) { bHighPct.textContent = `(${p.highWinPct}%)`; bHighPct.classList.remove('hidden'); }
+        if (bLowPct) { bLowPct.textContent = `(${p.lowWinPct}%)`; bLowPct.classList.remove('hidden'); }
+      } else {
+        if (bHighPct) bHighPct.classList.add('hidden');
+        if (bLowPct) bLowPct.classList.add('hidden');
+      }
+    }
+
+    function updateControlsUI() {
+      const highBtn = document.getElementById('btn-guess-high');
+      const lowBtn = document.getElementById('btn-guess-low');
+      const saveBtn = document.getElementById('btn-save-score');
+
+      const cpuTurn = isCpuTurnNow();
+      const remoteTurn = isRemoteOnlineTurnNow();
+      const lockGuess = game.isBusy || cpuTurn || remoteTurn;
+
+      if (highBtn) highBtn.disabled = lockGuess;
+      if (lowBtn) lowBtn.disabled = lockGuess;
+
+      if (!saveBtn) return;
+      saveBtn.classList.toggle('hidden', game.format !== 'streak');
+
+      if (game.format === 'streak') {
+        const actor = game.mode === 'solo'
+          ? game.solo
+          : (game.versus.activePlayer === 1 ? game.versus.p1 : game.versus.p2);
+
+        const canBank = !lockGuess && actor.streak >= 1 && actor.unbanked > 0;
+        saveBtn.disabled = !canBank;
+
+        if (cpuTurn || remoteTurn) {
+          saveBtn.textContent = '⏳ 相手の選択を待っています...';
+        } else if (actor.streak >= 1 && actor.unbanked > 0) {
+          saveBtn.textContent = `💰 ここで確定（+${actor.unbanked}pt を確保${game.mode !== 'solo' ? 'して交代' : ''}）`;
+        } else {
+          saveBtn.textContent = '💰 ここで確定（1連勝以上で選択可能）';
+        }
+      }
+    }
+
+    function updateHUD() {
+      const deckLen = game.deck.length;
+      const deckEl = document.getElementById('deck-remaining-count');
+      if (deckEl) deckEl.textContent = String(deckLen);
+
+      const prog = document.getElementById('header-progress-info');
+      const soloPanel = document.getElementById('solo-status-panel');
+      const vsPanel = document.getElementById('versus-status-panel');
+
+      if (game.mode === 'solo') {
+        soloPanel.classList.remove('hidden');
+        vsPanel.classList.add('hidden');
+        hideCpuThought();
+
+        if (prog) {
+          prog.textContent = game.format === 'streak'
+            ? `連勝チャレンジ ｜ 山札 ${deckLen}枚`
+            : `ターン勝負（残${game.solo.turnsLeft}T） ｜ 山札 ${deckLen}枚`;
+        }
+        document.getElementById('hud-solo-banked').textContent = String(game.solo.banked);
+        document.getElementById('hud-solo-unbanked').textContent = String(game.solo.unbanked);
+        document.getElementById('hud-solo-streak-mult').textContent = `${game.solo.streak}連 (×${getMultiplier(game.solo.streak).toFixed(1)})`;
+        document.getElementById('hud-solo-best').textContent = String(game.best.score);
+      } else {
+        soloPanel.classList.add('hidden');
+        vsPanel.classList.remove('hidden');
+
+        if (prog) {
+          prog.textContent = game.format === 'streak'
+            ? `連勝チャレンジ ｜ 山札 ${deckLen}枚`
+            : `ターン勝負（全${game.turnCount}T） ｜ 山札 ${deckLen}枚`;
+        }
+
+        const p1 = game.versus.p1;
+        const p2 = game.versus.p2;
+        const p1Active = game.versus.activePlayer === 1;
+
+        document.getElementById('p1-display-name').textContent = p1.name;
+        document.getElementById('p2-display-name').textContent = p2.name;
+        document.getElementById('p1-banked').textContent = String(p1.banked);
+        document.getElementById('p2-banked').textContent = String(p2.banked);
+
+        if (game.format === 'streak') {
+          document.getElementById('p1-unbanked-label').textContent = `溜め: +${p1.unbanked}pt (×${getMultiplier(p1.streak).toFixed(1)})`;
+          document.getElementById('p2-unbanked-label').textContent = `溜め: +${p2.unbanked}pt (×${getMultiplier(p2.streak).toFixed(1)})`;
+        } else {
+          document.getElementById('p1-unbanked-label').textContent = `残${p1.turnsLeft}T (×${getMultiplier(p1.streak).toFixed(1)})`;
+          document.getElementById('p2-unbanked-label').textContent = `残${p2.turnsLeft}T (×${getMultiplier(p2.streak).toFixed(1)})`;
+        }
+
+        document.getElementById('p1-sub-info').textContent = `最大 ${p1.maxStreak}連勝`;
+        document.getElementById('p2-sub-info').textContent = `最大 ${p2.maxStreak}連勝`;
+
+        const p1Panel = document.getElementById('p1-panel');
+        const p2Panel = document.getElementById('p2-panel');
+        const p1Badge = document.getElementById('p1-turn-badge');
+        const p2Badge = document.getElementById('p2-turn-badge');
+
+        p1Panel.classList.toggle('active-turn-gold', p1Active);
+        p2Panel.classList.toggle('active-turn-gold', !p1Active);
+        p1Badge.classList.toggle('hidden', !p1Active);
+        p2Badge.classList.toggle('hidden', p1Active);
+      }
+    }
+
+    function updateAllUI() {
+      updateHUD();
+      updateProbabilityUI();
+      updateControlsUI();
+      renderHistory();
+      renderRuleToggles();
+    }
+
+    // =========================================
+    // アクション処理（予想・確定・演出・CPU思考）
+    // =========================================
+    function handleHumanGuess(guess) {
+      if (game.isBusy || isCpuTurnNow() || isRemoteOnlineTurnNow()) return;
+      if (game.mode === 'online' && !online.isHost) {
+        game.isBusy = true;
+        updateControlsUI();
+        sendOnlinePacket({ type: 'guess_request', guess });
+        return;
+      }
+      processGuessAction(guess, game.mode === 'solo' ? 0 : game.versus.activePlayer);
+    }
+
+    function handleHumanBank() {
+      if (game.format !== 'streak' || game.isBusy || isCpuTurnNow() || isRemoteOnlineTurnNow()) return;
+      const actor = game.mode === 'solo'
+        ? game.solo
+        : (game.versus.activePlayer === 1 ? game.versus.p1 : game.versus.p2);
+      if (actor.streak < 1 || actor.unbanked <= 0) return;
+
+      if (game.mode === 'online' && !online.isHost) {
+        game.isBusy = true;
+        updateControlsUI();
+        sendOnlinePacket({ type: 'bank_request' });
+        return;
+      }
+      processBankAction(game.mode === 'solo' ? 0 : game.versus.activePlayer);
+    }
+
+    function ensureDeckForTurnsMode() {
+      if (game.format === 'turns' && game.deck.length === 0) {
+        let fresh = createDeck();
+        if (game.currentCard) {
+          const idx = fresh.findIndex(c => c.suit === game.currentCard.suit && c.rank === game.currentCard.rank && c.isJoker === game.currentCard.isJoker);
+          if (idx >= 0) fresh.splice(idx, 1);
+        }
+        game.deck = fresh;
+      }
+    }
+
+    function processGuessAction(guess, actorSeat) {
+      if (game.isBusy) return;
+      ensureDeckForTurnsMode();
+      if (game.deck.length === 0) {
+        if (game.mode === 'solo') finalizeSoloGame('🎉 山札完全制覇！');
+        else finalizeVersusGame();
+        return;
+      }
+
+      game.isBusy = true;
+      updateControlsUI();
+
+      const prevCard = game.currentCard;
+      const nextCard = game.deck.pop();
+      const actor = game.mode === 'solo' ? game.solo : (actorSeat === 1 ? game.versus.p1 : game.versus.p2);
+      const actorName = game.mode === 'solo' ? 'あなた' : actor.name;
+
+      actor.flips += 1;
+
+      let outcome = 'miss'; // 'win' | 'joker' | 'draw' | 'miss'
+      if (nextCard.isJoker) {
+        outcome = 'joker';
+      } else if (prevCard && prevCard.isJoker) {
+        outcome = 'win';
+      } else {
+        const curStr = getCardStrength(prevCard);
+        const nxtStr = getCardStrength(nextCard);
+        if (nxtStr === curStr) {
+          outcome = game.rules.drawSafe ? 'draw' : 'miss';
+        } else if ((guess === 'HIGH' && nxtStr > curStr) || (guess === 'LOW' && nxtStr < curStr)) {
+          outcome = 'win';
+        } else {
+          outcome = 'miss';
+        }
+      }
+
+      let earned = 0;
+      let cutinText = '';
+      let cutinVariant = 'win';
+      let guideText = '';
+      let soundType = 'win';
+
+      if (outcome === 'joker') {
+        actor.streak += 1;
+        actor.hits += 1;
+        actor.maxStreak = Math.max(actor.maxStreak, actor.streak);
+        earned = Math.round(300 * getMultiplier(actor.streak));
+        if (game.format === 'streak') actor.unbanked += earned;
+        else actor.banked += earned;
+        cutinText = `🃏 JOKER大当たり！ +${earned}pt`;
+        cutinVariant = 'joker';
+        guideText = `${actorName} が JOKER を引き当てた！無条件大当たり +${earned}pt！`;
+        soundType = 'joker';
+      } else if (outcome === 'win') {
+        actor.streak += 1;
+        actor.hits += 1;
+        actor.maxStreak = Math.max(actor.maxStreak, actor.streak);
+        earned = Math.round(100 * getMultiplier(actor.streak));
+        if (game.format === 'streak') actor.unbanked += earned;
+        else actor.banked += earned;
+        cutinText = `🎉 ${guess} 正解！ +${earned}pt (${actor.streak}連勝)`;
+        cutinVariant = 'win';
+        guideText = `${actorName} の予想「${guess}」的中！+${earned}pt（${actor.streak}連勝中）`;
+        soundType = 'win';
+      } else if (outcome === 'draw') {
+        actor.streak += 1;
+        actor.maxStreak = Math.max(actor.maxStreak, actor.streak);
+        earned = 50;
+        if (game.format === 'streak') actor.unbanked += earned;
+        else actor.banked += earned;
+        cutinText = `🤝 引き分けセーフ！ +50pt`;
+        cutinVariant = 'draw';
+        guideText = `同じ強さ！引き分けセーフで連勝継続（+50pt）`;
+        soundType = 'draw';
+      } else {
+        const lost = actor.unbanked;
+        actor.streak = 0;
+        if (game.format === 'streak') actor.unbanked = 0;
+        cutinText = lost > 0 ? `💥 ハズレ… (+${lost}pt 消滅)` : `💥 ハズレ…`;
+        cutinVariant = 'miss';
+        guideText = `${actorName} の予想「${guess}」はハズレ…`;
+        soundType = 'lose';
+      }
+
+      if (game.format === 'turns') {
+        actor.turnsLeft = Math.max(0, actor.turnsLeft - 1);
+      }
+
+      game.currentCard = nextCard;
+      game.history.push(nextCard);
+
+      // 終了条件判定と手番交代判定
+      let willEnd = false;
+      if (game.mode === 'solo') {
+        if (game.format === 'streak') {
+          if (outcome === 'miss' || game.deck.length === 0) {
+            willEnd = true;
+            if (outcome !== 'miss' && game.deck.length === 0) {
+              game.solo.banked += game.solo.unbanked;
+              game.solo.unbanked = 0;
+            }
+          }
+        } else {
+          if (game.solo.turnsLeft <= 0) willEnd = true;
+        }
+      } else {
+        if (game.format === 'streak') {
+          if (game.deck.length === 0) {
+            willEnd = true;
+            bankAllRemainingUnbanked();
+          } else if (outcome === 'miss') {
+            game.versus.activePlayer = game.versus.activePlayer === 1 ? 2 : 1;
+            const nextName = game.versus.activePlayer === 1 ? game.versus.p1.name : game.versus.p2.name;
+            guideText += ` → ${nextName} へ交代！`;
+          }
+        } else {
+          if (game.versus.p1.turnsLeft <= 0 && game.versus.p2.turnsLeft <= 0) {
+            willEnd = true;
+          } else {
+            const other = game.versus.activePlayer === 1 ? 2 : 1;
+            const otherObj = other === 1 ? game.versus.p1 : game.versus.p2;
+            if (otherObj.turnsLeft > 0) game.versus.activePlayer = other;
+            const nextName = game.versus.activePlayer === 1 ? game.versus.p1.name : game.versus.p2.name;
+            guideText += ` → ${nextName} の番！`;
+          }
+        }
+      }
+
+      if (game.format === 'turns' && !willEnd) {
+        ensureDeckForTurnsMode();
+      }
+
+      const ev = {
+        nextCard,
+        guess,
+        outcome,
+        earned,
+        newStreak: actor.streak,
+        cutinText,
+        cutinVariant,
+        guideText,
+        soundType
+      };
+
+      const snapshotAfter = buildOnlineSnapshot();
+      snapshotAfter.guideText = guideText;
+
+      if (game.mode === 'online' && online.isHost) {
+        sendOnlinePacket({
+          type: 'flip_result',
+          ev,
+          snapshotAfter,
+          willEnd
+        });
+      }
+
+      applyGuessPresentation(ev, () => {
+        document.getElementById('guide-message').textContent = guideText;
+        if (willEnd) {
+          game.isBusy = false;
+          if (game.mode === 'solo') {
+            const headline = game.format === 'streak'
+              ? (outcome === 'miss' ? 'チャレンジ終了！' : '🎉 山札完全制覇！')
+              : 'ターン勝負 終了！';
+            finalizeSoloGame(headline);
+          } else {
+            finalizeVersusGame();
+          }
+        } else {
+          resetNextCardFaceDown();
+          renderCurrentCard(true);
+          game.isBusy = false;
+          updateAllUI();
+          scheduleCpuTurnIfNeeded();
+        }
+      });
+    }
+
+    function applyGuessPresentation(ev, onDone) {
+      AudioEngine.flip();
+      revealNextCard(ev.nextCard);
+
+      setTimeout(() => {
+        if (ev.soundType === 'joker') AudioEngine.joker();
+        else if (ev.soundType === 'win') AudioEngine.win(ev.newStreak || 1);
+        else if (ev.soundType === 'draw') AudioEngine.draw();
+        else {
+          AudioEngine.lose();
+          triggerShake();
+        }
+        showCutin(ev.cutinText, ev.cutinVariant);
+      }, 220);
+
+      setTimeout(() => {
+        if (typeof onDone === 'function') onDone();
+      }, 1250);
+    }
+
+    function processBankAction(actorSeat) {
+      if (game.isBusy || game.format !== 'streak') return;
+      const actor = game.mode === 'solo' ? game.solo : (actorSeat === 1 ? game.versus.p1 : game.versus.p2);
+      if (actor.streak < 1 || actor.unbanked <= 0) return;
+
+      const saved = actor.unbanked;
+      actor.banked += saved;
+      actor.unbanked = 0;
+      actor.streak = 0;
+
+      AudioEngine.save();
+
+      let cutinText = `💰 +${saved}pt 確定！`;
+      let guideText = '';
+
+      if (game.mode === 'solo') {
+        guideText = `+${saved}pt を安全に確保しました！引き続き挑戦しよう！`;
+      } else {
+        const prevName = actor.name;
+        game.versus.activePlayer = game.versus.activePlayer === 1 ? 2 : 1;
+        const nextName = game.versus.activePlayer === 1 ? game.versus.p1.name : game.versus.p2.name;
+        cutinText = `💰 ${prevName} が +${saved}pt 確定！`;
+        guideText = `${prevName} が +${saved}pt を確保！次は ${nextName} の番です`;
+      }
+
+      document.getElementById('guide-message').textContent = guideText;
+      showCutin(cutinText, 'save');
+      updateAllUI();
+
+      if (game.mode === 'online' && online.isHost) {
+        const snapshotAfter = buildOnlineSnapshot();
+        snapshotAfter.guideText = guideText;
+        sendOnlinePacket({
+          type: 'bank_result',
+          cutinText,
+          snapshotAfter
+        });
+      }
+
+      scheduleCpuTurnIfNeeded();
+    }
+
+    // CPUの思考・カウンティング判定
+    function decideCpuAction() {
+      const p = getProbabilities();
+      const cpu = game.versus.p2;
+      const player = game.versus.p1;
+      const scoreDiff = (cpu.banked + cpu.unbanked) - player.banked;
+      const level = game.cpuLevel || 'normal';
+
+      const bestSide = p.highWinPct > p.lowWinPct
+        ? 'HIGH'
+        : p.lowWinPct > p.highWinPct
+          ? 'LOW'
+          : (Math.random() < 0.5 ? 'HIGH' : 'LOW');
+      const bestProb = Math.max(p.highWinPct, p.lowWinPct);
+
+      if (game.format === 'streak' && cpu.streak >= 1 && cpu.unbanked > 0) {
+        if (level === 'easy') {
+          if (cpu.streak >= 5 && Math.random() < 0.45) {
+            return { type: 'bank', thought: `よし、${cpu.unbanked}pt も溜まったから保存しよっと！` };
+          }
+        } else if (level === 'normal') {
+          if (cpu.streak >= 4 || (cpu.streak >= 3 && bestProb < 62) || (p.total <= 2 && bestProb < 70)) {
+            return { type: 'bank', thought: `ここは欲張らずに +${cpu.unbanked}pt を確定するよ！` };
+          }
+        } else {
+          // hard: 厳密カウンティング＆点差計算
+          const risky = bestProb < 58;
+          const lockLead = p.total <= 3 && scoreDiff > 150;
+          const safeBig = cpu.unbanked >= 500 && bestProb < 68;
+          if (risky || lockLead || safeBig) {
+            return { type: 'bank', thought: `残枚数の勝率は最大${bestProb}%…ここは +${cpu.unbanked}pt を確定！` };
+          }
+        }
+      }
+
+      let guess = bestSide;
+      if (level === 'easy' && Math.random() < 0.34) {
+        guess = bestSide === 'HIGH' ? 'LOW' : 'HIGH';
+        return { type: 'guess', guess, thought: `勘だけど…次は ${guess} が来そうな気がする！` };
+      }
+
+      if (level === 'hard') {
+        return { type: 'guess', guess, thought: `残り山札の${bestProb}%が有利！迷わず ${guess}！` };
+      }
+      return { type: 'guess', guess, thought: `${bestSide === 'HIGH' ? '大きめ' : '小さめ'}狙いで ${guess} にするよ！` };
+    }
+
+    function scheduleCpuTurnIfNeeded() {
+      clearCpuTimer();
+      if (!isCpuTurnNow()) {
+        if (!isRemoteOnlineTurnNow()) hideCpuThought();
+        return;
+      }
+      if (game.isBusy) return;
+      if (!document.getElementById('result-modal').classList.contains('hidden')) return;
+
+      setCpuThought('CPUが盤面を分析しています', true);
+      updateControlsUI();
+
+      game.cpuTimer = setTimeout(() => {
+        if (!isCpuTurnNow() || game.isBusy) return;
+        const decision = decideCpuAction();
+        setCpuThought(decision.thought, false);
+
+        game.cpuTimer = setTimeout(() => {
+          if (!isCpuTurnNow() || game.isBusy) return;
+          hideCpuThought();
+          if (decision.type === 'bank') {
+            processBankAction(2);
+          } else {
+            processGuessAction(decision.guess, 2);
+          }
+        }, 780);
+      }, 900);
+    }
+
+    // =========================================
+    // 勝敗確定・結果モーダル表示
+    // =========================================
+    function bankAllRemainingUnbanked() {
+      game.versus.p1.banked += game.versus.p1.unbanked;
+      game.versus.p1.unbanked = 0;
+      game.versus.p2.banked += game.versus.p2.unbanked;
+      game.versus.p2.unbanked = 0;
+    }
+
+    function finalizeSoloGame(headline) {
+      let isNewRecord = false;
+      if (game.solo.banked > game.best.score) {
+        game.best.score = game.solo.banked;
+        isNewRecord = true;
+      }
+      if (game.solo.maxStreak > game.best.streak) {
+        game.best.streak = game.solo.maxStreak;
+        isNewRecord = true;
+      }
+      if (isNewRecord) saveBest();
+      renderSoloResultModal(headline, isNewRecord);
+    }
+
+    function renderSoloResultModal(headline, isNewRecord) {
+      document.getElementById('result-headline').textContent = headline;
+      document.getElementById('result-record-badge').classList.toggle('hidden', !isNewRecord);
+      document.getElementById('result-solo-box').classList.remove('hidden');
+      document.getElementById('result-versus-box').classList.add('hidden');
+
+      const acc = game.solo.flips > 0 ? Math.round((game.solo.hits / game.solo.flips) * 100) : 0;
+      document.getElementById('res-solo-score').textContent = String(game.solo.banked);
+      document.getElementById('res-solo-streak').textContent = String(game.solo.maxStreak);
+      document.getElementById('res-solo-acc').textContent = String(acc);
+      document.getElementById('res-solo-flips').textContent = String(game.solo.flips);
+
+      const rematchBtn = document.getElementById('result-rematch-btn');
+      if (rematchBtn) {
+        rematchBtn.disabled = false;
+        rematchBtn.textContent = '🔄 もう1回遊ぶ';
+      }
+
+      document.getElementById('result-modal').classList.remove('hidden');
+      if (isNewRecord || game.solo.banked >= 500) {
+        AudioEngine.joker();
+        spawnConfetti(50);
+      }
+    }
+
+    function finalizeVersusGame() {
+      const p1 = { ...game.versus.p1 };
+      const p2 = { ...game.versus.p2 };
+      if (game.mode === 'online' && online.isHost) {
+        sendOnlinePacket({
+          type: 'game_over',
+          snapshot: buildOnlineSnapshot(),
+          p1,
+          p2
+        });
+      }
+      renderVersusResultModal(p1, p2);
+    }
+
+    function renderVersusResultModal(p1, p2) {
+      clearCpuTimer();
+      hideCpuThought();
+
+      document.getElementById('result-record-badge').classList.add('hidden');
+      document.getElementById('result-solo-box').classList.add('hidden');
+      document.getElementById('result-versus-box').classList.remove('hidden');
+      document.getElementById('result-headline').textContent = '対戦終了！';
+
+      const winnerEl = document.getElementById('res-versus-winner');
+      const p1Card = document.getElementById('res-p1-card');
+      const p2Card = document.getElementById('res-p2-card');
+
+      let winnerSeat = 0;
+      if (p1.banked > p2.banked) winnerSeat = 1;
+      else if (p2.banked > p1.banked) winnerSeat = 2;
+
+      if (winnerSeat === 0) {
+        winnerEl.textContent = '🤝 引き分け！';
+        winnerEl.className = 'text-xl sm:text-2xl font-black text-emerald-300';
+      } else {
+        const wName = winnerSeat === 1 ? p1.name : p2.name;
+        winnerEl.textContent = `🏆 ${wName} の勝利！`;
+        winnerEl.className = 'text-xl sm:text-2xl font-black text-amber-300';
+      }
+
+      p1Card.classList.toggle('ring-2', winnerSeat === 1);
+      p1Card.classList.toggle('ring-amber-300', winnerSeat === 1);
+      p2Card.classList.toggle('ring-2', winnerSeat === 2);
+      p2Card.classList.toggle('ring-amber-300', winnerSeat === 2);
+
+      document.getElementById('res-p1-name').textContent = p1.name;
+      document.getElementById('res-p1-score').textContent = String(p1.banked);
+      document.getElementById('res-p1-streak').textContent = String(p1.maxStreak);
+      document.getElementById('res-p1-acc').textContent = String(p1.flips > 0 ? Math.round((p1.hits / p1.flips) * 100) : 0);
+
+      document.getElementById('res-p2-name').textContent = p2.name;
+      document.getElementById('res-p2-score').textContent = String(p2.banked);
+      document.getElementById('res-p2-streak').textContent = String(p2.maxStreak);
+      document.getElementById('res-p2-acc').textContent = String(p2.flips > 0 ? Math.round((p2.hits / p2.flips) * 100) : 0);
+
+      const rematchBtn = document.getElementById('result-rematch-btn');
+      if (rematchBtn) {
+        if (game.mode === 'online' && !online.isHost) {
+          rematchBtn.disabled = true;
+          rematchBtn.textContent = '⏳ ホストの再戦待ち...';
+        } else {
+          rematchBtn.disabled = false;
+          rematchBtn.textContent = '🔄 もう1回遊ぶ';
+        }
+      }
+
+      document.getElementById('result-modal').classList.remove('hidden');
+
+      const shouldCelebrate = winnerSeat !== 0 && (
+        game.mode === 'versus' ||
+        (game.mode === 'cpu' && winnerSeat === 1) ||
+        (game.mode === 'online' && winnerSeat === online.mySeat)
+      );
+      if (shouldCelebrate) {
+        AudioEngine.joker();
+        spawnConfetti(56);
+      } else if (winnerSeat === 0) {
+        AudioEngine.draw();
+      }
+    }
+
+    // キーボード操作（PC向け：↑ HIGH / ↓ LOW / Space・Enter 確定）
+    window.addEventListener('keydown', (e) => {
+      const gameVisible = !document.getElementById('game-screen').classList.contains('hidden');
+      const modalOpen = !document.getElementById('rules-modal').classList.contains('hidden') ||
+                        !document.getElementById('result-modal').classList.contains('hidden') ||
+                        !document.getElementById('loading-overlay').classList.contains('hidden');
+      if (!gameVisible || modalOpen) return;
+
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        handleHumanGuess('HIGH');
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        handleHumanGuess('LOW');
+      } else if (e.key === ' ' || e.key === 'Enter') {
+        const saveBtn = document.getElementById('btn-save-score');
+        if (saveBtn && !saveBtn.classList.contains('hidden') && !saveBtn.disabled) {
+          e.preventDefault();
+          handleHumanBank();
+        }
+      }
+    });
+
+    // タブ閉じ・離脱時にゲスト側からホストへ通知
+    window.addEventListener('beforeunload', () => {
+      if (online.active && !online.isHost) {
+        sendOnlinePacket({ type: 'leave_room', senderRole: 'guest' });
+      }
+    });
+
+    // 初期化
+    window.addEventListener('DOMContentLoaded', () => {
+      loadBest();
+      setMode('cpu', true);
+      setCpuLevel('normal', true);
+      setFormat('streak', true);
+      setTurnCount(10, true);
+      renderRuleToggles();
+    });
+  </script>
+</body>
+</html>
